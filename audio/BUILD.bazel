@@ -1,4 +1,3 @@
-load("@core//runtime:install.bzl", "pkg_install")
 load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
@@ -48,12 +47,6 @@ pkg_filegroup(
     ],
 )
 
-pkg_install(
-    name = "install_dir",
-    srcs = [":package_files"],
-    tags = ["manual"],
-)
-
 pkg_files(
     name = "package_lib_top_level_libraries",
     srcs = [":libmicrophone_component.so"],
@@ -83,9 +76,8 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "audio",
     components = [":libmicrophone_component.so"],
-    module_name = "audio",
     resources = [":runtime_resources"],
 )
 

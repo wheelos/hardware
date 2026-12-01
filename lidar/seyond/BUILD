@@ -21,9 +21,8 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "seyond",
     components = [":libseyond_component.so"],
-    module_name = "seyond",
     resources = [":runtime_resources"],
 )
 

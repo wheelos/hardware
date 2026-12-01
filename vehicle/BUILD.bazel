@@ -1,4 +1,3 @@
-load("@core//runtime:install.bzl", "pkg_install")
 load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
@@ -72,12 +71,6 @@ pkg_filegroup(
     ],
 )
 
-pkg_install(
-    name = "install_dir",
-    srcs = [":package_files"],
-    tags = ["manual"],
-)
-
 pkg_files(
     name = "pb_canbus_data",
     srcs = ["@wheelos_msgs//wheelos_msgs/chassis_msgs:chassis_py_pb2"],
@@ -119,9 +112,8 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "vehicle",
     components = [":libcanbus_component.so"],
-    module_name = "vehicle",
     resources = [":runtime_resources"],
 )
 

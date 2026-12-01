@@ -51,7 +51,7 @@ bazelisk build --config=dev \
   --extra_toolchains=@@rules_foreign_cc+//toolchains:built_ninja_toolchain \
   @proj//:proj_runtime_data
 export PROJ_DATA="$(bazelisk info --config=dev bazel-bin)/external/proj+/data"
-export CYBER_DOMAIN_ID=183 CYBER_IP=127.0.0.1 CYBER_PATH=/apollo/pkgs/core/cyber
+export CYBER_DOMAIN_ID=183 CYBER_IP=127.0.0.1 WHEELOS_RUNTIME_ROOT=/apollo/pkgs/core/cyber
 
 cd /apollo/pkgs/hardware/benchmark
 bazelisk run --config=dev \

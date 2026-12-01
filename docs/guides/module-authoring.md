@@ -8,8 +8,8 @@ Every top-level module directory `<mod>/` must provide:
 
 - `MODULE.bazel`: `name = "hardware.<mod>"` using the aligned dependency
   versions checked by `scripts/validate_modules.py`.
-- `BUILD.bazel`: public targets (`:component`, `:module`, `:package_files`,
-  `:install_dir`, and explicit C++ SDK libraries where applicable).
+- `BUILD.bazel`: public targets (`:component`, `:<mod>`, `:package_files` where
+  still consumed by legacy root packaging, and explicit C++ SDK libraries where applicable).
 - `.bazelversion` (`8.8.1`), `.bazelrc`, `.bazelrc.dev`, and `CPPLINT.cfg`
   (omitted only for Starlark-only `build/`).
 
@@ -33,9 +33,7 @@ cc_library(
 
 - **Component library & shared object**: `lib<name>_component.so` + alias
   `name = "component"`.
-- **Unified Core runtime**: `runtime_resources` + `runtime_module(name = "module", ...)`.
-- **Legacy package files**: `pkg_files` + `pkg_filegroup(name = "package_files")`
-  + `pkg_install(name = "install_dir")`.
+- **Unified Core runtime**: `runtime_resources` + `runtime_module(name = "<mod>", ...)`.
 - **Driver-specific SDKs**: Keep third-party wrappers inside `<mod>/third_party/`
   or declare them only in `<mod>/MODULE.bazel`.
 

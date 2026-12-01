@@ -37,7 +37,7 @@ load("@core//runtime:product.bzl", "runtime_product")
 runtime_product(
     name = "equipment_smoke",
     default_dag = "dag/equipment/equipment.dag",
-    modules = ["@hardware.equipment//:module"],
+    modules = ["@hardware.equipment//:equipment"],
 )
 EOF
 
@@ -91,10 +91,10 @@ done
 "${BAZEL_BIN}" "${STARTUP[@]}" build "${OVERRIDES[@]}" \
   --cxxopt=-std=c++17 \
   @hardware.camera//:component \
-  @hardware.camera//:module \
+  @hardware.camera//:camera \
   @hardware.equipment//:client \
   @hardware.equipment//:component \
-  @hardware.equipment//:module \
+  @hardware.equipment//:equipment \
   //:equipment_smoke
 
 popd >/dev/null

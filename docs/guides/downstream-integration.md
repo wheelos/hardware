@@ -48,17 +48,17 @@ bazel_dep(name = "hardware.vehicle", version = "0.1.0")
    runtime_product(
        name = "my_robot_runtime",
        modules = [
-           "@hardware.equipment//:module",
-           "@hardware.lidar//hesai:module",
-           "@hardware.radar//conti_radar:module",
+           "@hardware.equipment//:equipment",
+           "@hardware.lidar//hesai",
+           "@hardware.radar//conti_radar",
        ],
        default_dag = "dag/equipment/equipment.dag",
    )
    ```
-   - Per-brand targets like `@hardware.lidar//hesai:module` and
-     `@hardware.radar//conti_radar:module` work without setting `@hardware.build`
+   - Per-brand targets like `@hardware.lidar//hesai` and
+     `@hardware.radar//conti_radar` work without setting `@hardware.build`
      profile flags.
-   - Aggregate targets (`@hardware.lidar//:module`, `@hardware.vehicle//:component`)
+   - Aggregate targets (`@hardware.lidar//:lidar`, `@hardware.vehicle//:component`)
      honor `@hardware.build//tools/hardware:*` flags when profile-based pruning
      is desired.
 

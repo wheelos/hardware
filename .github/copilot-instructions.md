@@ -43,9 +43,9 @@
   `googletest 1.17.0.bcr.2`, `gflags 2.3.1`, `yaml-cpp 0.9.0.bcr.1`).
 - Component modules export:
   - `//:component` (loadable `.so` component)
-  - `//:module` (`@core//runtime:runtime.bzl` `runtime_module` for unified Core
+  - `//:<mod>` (`@core//runtime:runtime.bzl` `runtime_module` for unified Core
     runtime assembly)
-  - `//:package_files` & `//:install_dir` (`rules_pkg` / `@core//runtime:install.bzl`)
+  - `//:package_files` where still required by legacy Apollo-Lite root packaging
   - Explicit C++ SDK library targets (e.g. `:client`, `:image_decoder`,
     `//stream:stream_factory`, `//brands/<brand>:<brand>_vehicle_factory`) that
     can be consumed without forcing global `@hardware.build` profile flags.

@@ -34,19 +34,19 @@ adding new driver targets/brands.
     `strip_include_prefix`, and Proto imports using `import_prefix` and
     `strip_import_prefix`.
 - **Standard public target contract**:
-  - Component modules export `//:component` (loadable `.so`), `//:module`
-    (`runtime_module`), `//:runtime_resources` (or subpackage `:module`), and
-    `//:package_files` / `//:install_dir`.
+  - Component modules export `//:component` (loadable `.so`), `//:<mod>`
+    (`runtime_module`), `//:runtime_resources` (or subpackage `:<brand>`), and
+    `:package_files` only where still required by legacy Apollo-Lite packaging.
   - Multi-vendor modules (`lidar`, `radar`) expose root aliases (`:hesai`,
-    `:livox`, `:conti`, `:nano`, etc.) plus per-brand `//<brand>:module` targets
-    so external consumers can depend on a specific brand without configuring
-    global `@hardware.build` flags.
+    `:livox`, `:conti`, `:nano`, etc.) plus per-brand `//<brand>` (`:<brand>`)
+    targets so external consumers can depend on a specific brand without
+    configuring global `@hardware.build` flags.
   - SDK library modules (`hal`, `canbus`, `equipment`, `image_decompress`,
     `vehicle/brands/*`) expose explicit `cc_library` targets (`:stream_factory`,
     `:client`, `:image_decoder`, `//brands/devkit:devkit_vehicle_factory`)
     usable without global profile flags.
 - **Standalone vs. aggregated DAG paths**:
-  - Modules that contribute resources directly via their own `//:module`
+  - Modules that contribute resources directly via their own `//:<mod>`
     (such as `equipment/dag/equipment.dag`) use `lib/components/<mod>/...` and
     `conf/<mod>/...`.
   - Modules currently assembled under Apollo-Lite `//tools/hardware`

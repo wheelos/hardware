@@ -20,9 +20,8 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "lslidar",
     components = [":liblslidar_component.so"],
-    module_name = "lslidar",
     resources = [":runtime_resources"],
 )
 

@@ -1,4 +1,3 @@
-load("@core//runtime:install.bzl", "pkg_install")
 load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
@@ -27,12 +26,6 @@ pkg_filegroup(
         ":package_files_data",
         ":package_files_libraries",
     ],
-)
-
-pkg_install(
-    name = "install_dir",
-    srcs = [":package_files"],
-    tags = ["manual"],
 )
 
 filegroup(
@@ -97,8 +90,7 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "conti_radar",
     components = [":libconti_radar.so"],
-    module_name = "conti_radar",
     resources = [":runtime_resources"],
 )

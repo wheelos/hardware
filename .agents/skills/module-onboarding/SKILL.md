@@ -17,8 +17,7 @@ description: Add a new hardware.* Bzlmod module or a new brand/device target whi
    - Set `include_prefix` / `strip_include_prefix` (and `import_prefix` /
      `strip_import_prefix` in `proto/BUILD`) to preserve logical include paths.
    - Export public C++ SDK libraries, `//:component` (`.so`), `//:runtime_resources`,
-     `//:module` (`@core//runtime:runtime.bzl`), and `//:package_files` /
-     `//:install_dir`.
-5. Ensure DAGs consumed via `//:module` use `lib/components/<module>/...` and
+     and `//:<module>` (`@core//runtime:runtime.bzl`).
+5. Ensure DAGs consumed via `//:<module>` use `lib/components/<module>/...` and
    `conf/<module>/...` rather than legacy `drivers/lib/...` or `/apollo/...` paths.
 6. Run `python3 scripts/validate_modules.py` and `bazelisk test --config=dev //...`.

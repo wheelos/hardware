@@ -19,9 +19,8 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "lidar_processor",
     components = [":liblidar_unified_component.so"],
-    module_name = "lidar_processor",
     resources = [":runtime_resources"],
 )
 

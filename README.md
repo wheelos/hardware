@@ -6,19 +6,19 @@ umbrella module. Each directory below is a module root with its own
 
 | Module/root | Responsibility | Public example |
 | --- | --- | --- |
-| `hardware.camera` / `camera/` | V4L2 camera and compression | `@hardware.camera//:component`, `:module` |
-| `hardware.camera_gst` / `camera_gst/` | GStreamer/Orin camera backend | `@hardware.camera_gst//:component`, `:module` |
-| `hardware.image_decompress` / `image_decompress/` | Image-message decoder/component, independent of camera devices | `@hardware.image_decompress//:component`, `:image_decoder`, `:module` |
-| `hardware.canbus` / `canbus/` | CAN transport, clients and communication primitives | `@hardware.canbus//:client`, `:factory`, `:tool`, `:module` |
-| `hardware.vehicle` / `vehicle/` | Vehicle component, factory and brand protocols | `@hardware.vehicle//:component`, `:module`, `//brands/devkit:devkit_vehicle_factory` |
-| `hardware.equipment` / `equipment/` | Independent device capabilities and RPC operation lifecycle on HAL Streams | `@hardware.equipment//:component`, `:client`, `:module` |
-| `hardware.lidar` / `lidar/` | LiDAR implementations and SDK adapters | `@hardware.lidar//:hesai`, `//hesai:module`, `:module` |
-| `hardware.radar` / `radar/` | Radar implementations | `@hardware.radar//:conti`, `//conti_radar:module`, `:module` |
-| `hardware.gnss` / `gnss/` | GNSS streams, parsers and RTKLib | `@hardware.gnss//:component`, `:module` |
+| `hardware.camera` / `camera/` | V4L2 camera and compression | `@hardware.camera//:component`, `:camera` |
+| `hardware.camera_gst` / `camera_gst/` | GStreamer/Orin camera backend | `@hardware.camera_gst//:component`, `:camera_gst` |
+| `hardware.image_decompress` / `image_decompress/` | Image-message decoder/component, independent of camera devices | `@hardware.image_decompress//:component`, `:image_decoder`, `:image_decompress` |
+| `hardware.canbus` / `canbus/` | CAN transport, clients and communication primitives | `@hardware.canbus//:client`, `:factory`, `:tool`, `:canbus` |
+| `hardware.vehicle` / `vehicle/` | Vehicle component, factory and brand protocols | `@hardware.vehicle//:component`, `:vehicle`, `//brands/devkit:devkit_vehicle_factory` |
+| `hardware.equipment` / `equipment/` | Independent device capabilities and RPC operation lifecycle on HAL Streams | `@hardware.equipment//:component`, `:client`, `:equipment` |
+| `hardware.lidar` / `lidar/` | LiDAR implementations and SDK adapters | `@hardware.lidar//:hesai`, `//hesai`, `:lidar` |
+| `hardware.radar` / `radar/` | Radar implementations | `@hardware.radar//:conti`, `//conti_radar`, `:radar` |
+| `hardware.gnss` / `gnss/` | GNSS streams, parsers and RTKLib | `@hardware.gnss//:component`, `:gnss` |
 | `hardware.hal` / `hal/` | Existing serial/TCP/UDP/NTRIP/CAN stream abstraction | `@hardware.hal//:stream_factory`, `//stream:stream_factory` |
-| `hardware.audio` / `audio/` | Microphone | `@hardware.audio//:component`, `:module` |
-| `hardware.video` / `video/` | Video driver | `@hardware.video//:component`, `:module` |
-| `hardware.benchmark` / `benchmark/` | Driver benchmark profiler & selection suite | `@hardware.benchmark//:wheelos-sensor-bench`, `:module` |
+| `hardware.audio` / `audio/` | Microphone | `@hardware.audio//:component`, `:audio` |
+| `hardware.video` / `video/` | Video driver | `@hardware.video//:component`, `:video` |
+| `hardware.benchmark` / `benchmark/` | Driver benchmark profiler & selection suite | `@hardware.benchmark//:wheelos-sensor-bench`, `:benchmark` |
 | `hardware.build` / `build/` | Shared Starlark build settings and platform constraints; no runtime driver code | `@hardware.build//tools/hardware:vehicle` |
 
 Vehicle and CAN-based radar depend on `hardware.canbus`. GNSS uses the shared
@@ -91,12 +91,11 @@ Camera-only consumers therefore do not resolve `wheelos_transform`.
 
 Product runtime assembly uses Core's `runtime_product`, `runtime_module`, and
 `runtime_resources` rules to validate and materialize `bin/`, `lib/`, `conf/`,
-`dag/`, and `launch/` layouts with software-root-relative references. Module
-SDK targets use `rules_pkg` file mappings, and every module `install_dir`
-delegates to Core's `@core//runtime:install.bzl` `pkg_install` implementation.
-This keeps module installation on Core's runfiles-aware path while leaving
-runtime dependency collection to product assembly. No module-local installer
-rule or parallel installation provider is maintained.
+`dag/`, and `launch/` layouts with software-root-relative references. No
+module-local installer rule or parallel installation provider is maintained;
+product-level delivery (`runtime_package_files`, `pkg_tar`, `pkg_install`)
+consumes the unified Core runtime tree. Legacy `:package_files` mappings remain
+at module roots only where Apollo-Lite root packaging still aggregates them.
 C++ lint is an explicit command/review operation, not a Bazel build target;
 consumers retain their own lint configuration.
 

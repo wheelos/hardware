@@ -61,8 +61,7 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "hesai",
     components = [":libhesai_component.so"],
-    module_name = "hesai",
     resources = [":runtime_resources"],
 )

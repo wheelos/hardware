@@ -1,27 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
-load("@core//runtime:install.bzl", "pkg_install")
-load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 
 package(default_visibility = ["//visibility:public"])
-
-pkg_files(
-    name = "package_files_libraries",
-    srcs = [":libvelodyne_compensator_component.so"],
-    attributes = pkg_attributes(mode = "0755"),
-    prefix = "drivers/lib/lidar/velodyne/compensator",
-    strip_prefix = strip_prefix.from_root("velodyne/compensator"),
-)
-
-pkg_filegroup(
-    name = "package_files",
-    srcs = [":package_files_libraries"],
-)
-
-pkg_install(
-    name = "install_dir",
-    srcs = [":package_files"],
-    tags = ["manual"],
-)
 
 cc_binary(
     name = "libvelodyne_compensator_component.so",

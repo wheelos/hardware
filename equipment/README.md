@@ -235,5 +235,4 @@ models, alongside the operation/session regressions, real loopback
 HAL TCP and real loopback Cyber RPC. No physical device or network interface
 is configured. These checks do not establish vendor behavior, mechanical
 limits, electrical timing, bus-load safety or functional-safety certification.
-Packaging uses `:package_files` / `:install_dir`; Core's runtime assembly
-collects transitive runtime libraries.
+Core's runtime assembly (`//:equipment`) collects transitive runtime libraries.

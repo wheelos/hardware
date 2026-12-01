@@ -47,8 +47,7 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "livox",
     components = [":liblivox_component.so"],
-    module_name = "livox",
     resources = [":runtime_resources"],
 )

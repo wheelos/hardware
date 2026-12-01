@@ -44,8 +44,8 @@ def main(argv: list[str] | None = None) -> int:
         socket.inet_pton(socket.AF_INET, address)
     if not (1 <= args.host_port <= 65535 and 1 <= args.lidar_port <= 65535):
         parser.error("Ports must be between 1 and 65535.")
-    if not os.environ.get("CYBER_DOMAIN_ID") or not os.environ.get("CYBER_PATH"):
-        parser.error("Set an isolated CYBER_DOMAIN_ID and CYBER_PATH before running.")
+    if not os.environ.get("CYBER_DOMAIN_ID") or not os.environ.get("WHEELOS_RUNTIME_ROOT"):
+        parser.error("Set an isolated CYBER_DOMAIN_ID and WHEELOS_RUNTIME_ROOT before running.")
     mainboard = Path(args.mainboard).resolve(strict=True)
     component = Path(args.component).resolve(strict=True)
     out = Path(args.out).resolve()

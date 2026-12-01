@@ -67,7 +67,7 @@ class BenchmarkUnitTest(unittest.TestCase):
                     (out / "report.md").write_text("# Test\n", encoding="utf-8")
                     return 0
 
-                with mock.patch.dict(os.environ, {"CYBER_DOMAIN_ID": "183", "CYBER_PATH": "/tmp"}), \
+                with mock.patch.dict(os.environ, {"CYBER_DOMAIN_ID": "183", "WHEELOS_RUNTIME_ROOT": "/tmp"}), \
                      mock.patch("cli.vanjee_10hz.socket.socket"), \
                      mock.patch("cli.vanjee_10hz.PacketObserver") as observer, \
                      mock.patch("cli.vanjee_10hz.bench_main", side_effect=fake_bench):

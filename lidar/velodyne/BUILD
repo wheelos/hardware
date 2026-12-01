@@ -1,4 +1,3 @@
-load("@core//runtime:install.bzl", "pkg_install")
 load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 
@@ -33,12 +32,6 @@ pkg_filegroup(
     ],
 )
 
-pkg_install(
-    name = "install_dir",
-    srcs = [":package_files"],
-    tags = ["manual"],
-)
-
 filegroup(
     name = "runtime_data",
     srcs = glob([
@@ -56,13 +49,12 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "velodyne",
     components = [
         "//velodyne/compensator:libvelodyne_compensator_component.so",
         "//velodyne/driver:libvelodyne_driver_component.so",
         "//velodyne/fusion:libvelodyne_fusion_component.so",
         "//velodyne/parser:libvelodyne_convert_component.so",
     ],
-    module_name = "velodyne",
     resources = [":runtime_resources"],
 )

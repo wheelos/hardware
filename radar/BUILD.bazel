@@ -1,7 +1,5 @@
-load("@core//runtime:install.bzl", "pkg_install")
 load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
 load("@rules_cc//cc:defs.bzl", "cc_test")
-load("@rules_pkg//pkg:mappings.bzl", "pkg_filegroup")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -42,24 +40,6 @@ alias(
     actual = "//yg_radar:libyg_radar_component.so",
 )
 
-pkg_filegroup(
-    name = "package_files",
-    srcs = [
-        "//conti_radar:package_files",
-        "//nano_radar:package_files",
-        "//racobit_radar:package_files",
-        "//udas_ultrasonic_radar:package_files",
-        "//ultrasonic_radar:package_files",
-        "//yg_radar:package_files",
-    ],
-)
-
-pkg_install(
-    name = "install_dir",
-    srcs = [":package_files"],
-    tags = ["manual"],
-)
-
 [
     runtime_resources(
         name = brand + "_runtime_resources",
@@ -78,7 +58,7 @@ pkg_install(
 ]
 
 runtime_module(
-    name = "module",
+    name = "radar",
     components = [
         "//conti_radar:libconti_radar.so",
         "//nano_radar:libnano_radar.so",
@@ -87,7 +67,6 @@ runtime_module(
         "//ultrasonic_radar:libultrasonic_radar_canbus_component.so",
         "//yg_radar:libyg_radar_component.so",
     ],
-    module_name = "radar",
     resources = [
         ":conti_radar_runtime_resources",
         ":nano_radar_runtime_resources",

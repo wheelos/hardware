@@ -21,9 +21,8 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "lidar_compensator",
     components = [":liblidar_compensator_component.so"],
-    module_name = "lidar_compensator",
     resources = [":runtime_resources"],
 )
 

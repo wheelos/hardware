@@ -1,4 +1,3 @@
-load("@core//runtime:install.bzl", "pkg_install")
 load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
@@ -54,13 +53,6 @@ pkg_filegroup(
         ":package_files_data",
         ":package_files_libraries",
     ],
-    target_compatible_with = ["@hardware.build//tools/platform:jetson_orin"],
-)
-
-pkg_install(
-    name = "install_dir",
-    srcs = [":package_files"],
-    tags = ["manual"],
     target_compatible_with = ["@hardware.build//tools/platform:jetson_orin"],
 )
 
@@ -159,9 +151,8 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "camera_gst",
     components = [":libcamera_gst_component.so"],
-    module_name = "camera_gst",
     resources = [":runtime_resources"],
     target_compatible_with = ["@hardware.build//tools/platform:jetson_orin"],
 )

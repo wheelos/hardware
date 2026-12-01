@@ -39,10 +39,10 @@ Read this when changing module boundaries, dependencies, or runtime assembly.
   `CanStream`) and `hardware.canbus` (`CanClient`) are intentionally separate
   contracts and are not merged.
 - **Core-owned runtime assembly**: Every runtime-capable module exposes
-  `//:module` via `@core//runtime:runtime.bzl` (`runtime_module` and
+  `//:<mod>` via `@core//runtime:runtime.bzl` (`runtime_module` and
   `runtime_resources`) so consumers and product builds can assemble relocatable
-  runtimes with `runtime_product`. Legacy `:package_files` / `:install_dir`
-  targets remain for product packaging compatibility.
+  runtimes with `runtime_product`. Legacy `:package_files` targets remain only
+  at module roots where Apollo-Lite root packaging still aggregates them.
 
 ## Sources
 

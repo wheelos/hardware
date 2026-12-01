@@ -21,9 +21,8 @@ runtime_resources(
 )
 
 runtime_module(
-    name = "module",
+    name = "lidar_fusion",
     components = [":liblidar_fusion_component.so"],
-    module_name = "lidar_fusion",
     resources = [":runtime_resources"],
 )
 

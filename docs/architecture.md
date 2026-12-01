@@ -14,7 +14,7 @@ Bzlmod Monorepo** aligned with `wheelos_core` and `apollo-lite`.
    directly under each module root without deep `modules/drivers/...` nesting.
    Bazel `include_prefix`/`strip_include_prefix` and `import_prefix` preserve
    existing `#include` and `.proto` import paths.
-3. **Core-owned runtime assembly**: Runtime-capable modules export `//:module`
+3. **Core-owned runtime assembly**: Runtime-capable modules export `//:<mod>`
    using `@core//runtime:runtime.bzl` (`runtime_module` and
    `runtime_resources`), enabling downstream products to assemble relocatable
    bundles via `runtime_product`.
@@ -28,18 +28,18 @@ Bzlmod Monorepo** aligned with `wheelos_core` and `apollo-lite`.
 | --- | --- | --- |
 | `hardware.build` | `build/` | Starlark-only build settings and platform constraints (`@hardware.build//tools/hardware`, `@hardware.build//tools/platform`). Kept in `build/` to isolate from functional module roots. |
 | `hardware.hal` | `hal/` | Serial, TCP, UDP, NTRIP, and CAN stream abstractions (`:stream`, `:stream_factory`, `:can_stream`). |
-| `hardware.canbus` | `canbus/` | Frame-oriented CAN clients, sender/receiver, and CLI tool (`:client`, `:factory`, `:sensor_canbus`, `:tool`, `:module`). |
-| `hardware.audio` | `audio/` | Microphone driver component (`:component`, `:module`). |
-| `hardware.camera` | `camera/` | V4L2 camera and compression component (`:component`, `:module`). |
-| `hardware.camera_gst` | `camera_gst/` | Jetson Orin GStreamer camera backend (`:component`, `:frame_extractor`, `:module`). |
-| `hardware.image_decompress` | `image_decompress/` | Standalone image decompression library and component (`:image_decoder`, `:component`, `:module`). |
-| `hardware.video` | `video/` | H.265 video stream driver (`:component`, `:module`). |
-| `hardware.gnss` | `gnss/` | GNSS stream/parser drivers and RTKLIB (`:component`, `:module`). |
-| `hardware.lidar` | `lidar/` | Multi-vendor LiDAR drivers & processor (`:component`, `:hesai`, `:livox`, `:lslidar`, `:rslidar`, `:seyond`, `:vanjeelidar`, `:velodyne`, `:processor`, `:compensator`, `:fusion`, `//<brand>:module`, `:module`). |
-| `hardware.radar` | `radar/` | Radar CAN drivers (`:component`, `:conti`, `:nano`, `:racobit`, `:udas_ultrasonic`, `:ultrasonic`, `:yg`, `//<brand>:module`, `:module`). |
-| `hardware.vehicle` | `vehicle/` | Vehicle chassis component, factory, and brand protocols (`:component`, `:module`, `//brands/<brand>:<brand>_vehicle_factory`). |
-| `hardware.equipment` | `equipment/` | Device-first equipment control RPC service & typed clients on `hardware.hal` (`:component`, `:client`, `:charger`, `:module`). |
-| `hardware.benchmark` | `benchmark/` | Optional Driver Benchmark Profiler (`:wheelos-sensor-bench`, `:cyber_channel_probe`, `:alloc_probe`, `:module`). |
+| `hardware.canbus` | `canbus/` | Frame-oriented CAN clients, sender/receiver, and CLI tool (`:client`, `:factory`, `:sensor_canbus`, `:tool`, `:canbus`). |
+| `hardware.audio` | `audio/` | Microphone driver component (`:component`, `:audio`). |
+| `hardware.camera` | `camera/` | V4L2 camera and compression component (`:component`, `:camera`). |
+| `hardware.camera_gst` | `camera_gst/` | Jetson Orin GStreamer camera backend (`:component`, `:frame_extractor`, `:camera_gst`). |
+| `hardware.image_decompress` | `image_decompress/` | Standalone image decompression library and component (`:image_decoder`, `:component`, `:image_decompress`). |
+| `hardware.video` | `video/` | H.265 video stream driver (`:component`, `:video`). |
+| `hardware.gnss` | `gnss/` | GNSS stream/parser drivers and RTKLIB (`:component`, `:gnss`). |
+| `hardware.lidar` | `lidar/` | Multi-vendor LiDAR drivers & processor (`:component`, `:hesai`, `:livox`, `:lslidar`, `:rslidar`, `:seyond`, `:vanjeelidar`, `:velodyne`, `:processor`, `:compensator`, `:fusion`, `//<brand>`, `:lidar`). |
+| `hardware.radar` | `radar/` | Radar CAN drivers (`:component`, `:conti`, `:nano`, `:racobit`, `:udas_ultrasonic`, `:ultrasonic`, `:yg`, `//<brand>`, `:radar`). |
+| `hardware.vehicle` | `vehicle/` | Vehicle chassis component, factory, and brand protocols (`:component`, `:vehicle`, `//brands/<brand>:<brand>_vehicle_factory`). |
+| `hardware.equipment` | `equipment/` | Device-first equipment control RPC service & typed clients on `hardware.hal` (`:component`, `:client`, `:charger`, `:equipment`). |
+| `hardware.benchmark` | `benchmark/` | Optional Driver Benchmark Profiler (`:wheelos-sensor-bench`, `:cyber_channel_probe`, `:alloc_probe`, `:benchmark`). |
 
 > **Transport contract note**: `hardware.hal` (`Stream` / `CanStream`) and
 > `hardware.canbus` (`CanClient`) serve distinct contracts and remain separate.

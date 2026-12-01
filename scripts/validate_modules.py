@@ -131,8 +131,8 @@ def main() -> int:
         build_file = mod_dir / "BUILD.bazel"
         if build_file.is_file():
             build_text = build_file.read_text()
-            if mod in RUNTIME_MODULE_REQUIRED and 'name = "module"' not in build_text:
-                errors.append(f"{mod}/BUILD.bazel: missing runtime_module target 'module'")
+            if mod in RUNTIME_MODULE_REQUIRED and f'name = "{mod}"' not in build_text:
+                errors.append(f"{mod}/BUILD.bazel: missing runtime_module target '{mod}'")
             if mod in COMPONENT_ALIAS_REQUIRED and 'name = "component"' not in build_text:
                 errors.append(f"{mod}/BUILD.bazel: missing alias target 'component'")
 

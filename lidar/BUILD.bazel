@@ -1,4 +1,3 @@
-load("@core//runtime:install.bzl", "pkg_install")
 load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
 load("@hardware.build//tools/hardware:defs.bzl", "enabled")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
@@ -88,12 +87,6 @@ pkg_filegroup(
     ],
 )
 
-pkg_install(
-    name = "install_dir",
-    srcs = [":package_files"],
-    tags = ["manual"],
-)
-
 filegroup(
     name = "runtime_data",
     srcs = glob([
@@ -135,7 +128,7 @@ runtime_resources(
 ]
 
 runtime_module(
-    name = "module",
+    name = "lidar",
     components = [":liblidar_driver_component.so"] +
                  enabled("with_lidar_hesai", _LIDAR_BRAND_COMPONENTS["hesai"]) +
                  enabled("with_lidar_livox", _LIDAR_BRAND_COMPONENTS["livox"]) +
@@ -144,7 +137,6 @@ runtime_module(
                  enabled("with_lidar_seyond", _LIDAR_BRAND_COMPONENTS["seyond"]) +
                  enabled("with_lidar_vanjeelidar", _LIDAR_BRAND_COMPONENTS["vanjeelidar"]) +
                  enabled("with_lidar_velodyne", _LIDAR_BRAND_COMPONENTS["velodyne"]),
-    module_name = "lidar",
     resources = [":runtime_resources"] +
                 enabled("with_lidar_hesai", [":hesai_runtime_resources"]) +
                 enabled("with_lidar_livox", [":livox_runtime_resources"]) +

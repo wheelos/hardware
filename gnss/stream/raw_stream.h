@@ -16,18 +16,21 @@
 
 #pragma once
 
+#include <atomic>
 #include <fstream>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 
-#include "wheelos_msgs/chassis_msgs/chassis.pb.h"
 #include "modules/drivers/gnss/proto/config.pb.h"
 #include "modules/drivers/gnss/proto/gnss_status.pb.h"
+#include "wheelos_msgs/chassis_msgs/chassis.pb.h"
 
 #include "cyber/cyber.h"
 #include "modules/drivers/gnss/parser/data_parser.h"
 #include "modules/drivers/gnss/parser/rtcm_parser.h"
+#include "modules/drivers/gnss/stream/gpgga_stream_parser.h"
 #include "modules/drivers/hal/stream/stream.h"
 
 namespace apollo {
@@ -49,6 +52,7 @@ class RawStream {
   void Start();
 
  private:
+  friend class RawStreamTest;
   void DataSpin();
   void RtkSpin();
   bool Connect();
@@ -57,7 +61,9 @@ class RawStream {
   bool Logout();
   void StreamStatusCheck();
   void PublishRtkData(size_t length);
+  size_t ForwardRtcm(const uint8_t* data, size_t length);
   void PushGGA();
+  void PushGGAFromRtkTo(const uint8_t* data, size_t length);
   void GpsbinSpin();
   void GpsbinCallback(const std::shared_ptr<RawData const>& raw_data);
   void OnWheelVelocityTimer();
@@ -72,6 +78,8 @@ class RawStream {
   std::shared_ptr<hal::Stream> command_stream_;
   std::shared_ptr<hal::Stream> in_rtk_stream_;
   std::shared_ptr<hal::Stream> out_rtk_stream_;
+  std::mutex out_rtk_stream_mutex_;
+  GpggaStreamParser rtk_to_gpgga_parser_;
 
   std::shared_ptr<Status> data_stream_status_;
   std::shared_ptr<Status> command_stream_status_;
@@ -82,6 +90,10 @@ class RawStream {
   bool push_location_ = false;
   bool is_healthy_ = true;
   uint64_t last_gpgga_timestamp_ = 0;
+  std::atomic<uint64_t> rtk_received_bytes_{0};
+  std::atomic<uint64_t> rtk_forwarded_bytes_{0};
+  std::atomic<uint64_t> rtk_forward_errors_{0};
+  double last_stream_status_time_ = 0;
   config::Config config_;
 
   const std::string raw_data_topic_;

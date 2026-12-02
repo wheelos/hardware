@@ -19,6 +19,7 @@
 #include <cmath>
 #include <ctime>
 #include <memory>
+#include <string>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -31,6 +32,7 @@
 #include "modules/common/adapters/adapter_gflags.h"
 #include "modules/common/util/message_util.h"
 #include "modules/drivers/hal/stream/stream_factory.h"
+#include "modules/drivers/hal/stream/tcp_stream.h"
 
 namespace apollo {
 namespace drivers {
@@ -167,6 +169,11 @@ RawStream::~RawStream() {
 bool RawStream::Init() {
   CHECK_NOTNULL(data_parser_ptr_);
   CHECK_NOTNULL(rtcm_parser_ptr_);
+  if (config_.has_rtk_to() && config_.rtk_to().is_data_stream() &&
+      config_.rtk_to().type_case() != config::Stream::kTcp) {
+    AERROR << "Duplex rtk_to requires a TCP stream";
+    return false;
+  }
 
   if (!data_parser_ptr_->Init()) {
     AERROR << "Init data parser failed.";
@@ -408,28 +415,38 @@ bool RawStream::Disconnect() {
 }
 
 bool RawStream::Login() {
-  std::vector<std::string> login_data;
-  for (const auto &login_command : config_.login_commands()) {
-    data_stream_->write(login_command);
-    login_data.emplace_back(login_command);
-    AINFO << "Login command: " << login_command;
-    // sleep a little to avoid overrun of the slow serial interface.
-    cyber::Duration(0.5).Sleep();
+  if (!command_stream_) {
+    AERROR << "GNSS command stream is unavailable";
+    return false;
   }
-  data_stream_->RegisterLoginData(login_data);
-
+  std::vector<std::string> login_data(config_.login_commands().begin(),
+                                      config_.login_commands().end());
   if (config_.has_wheel_parameters()) {
-    AINFO << "Write command: " << config_.wheel_parameters();
-    command_stream_->write(config_.wheel_parameters());
+    login_data.push_back(config_.wheel_parameters());
   }
-
-  return true;
+  command_stream_->RegisterLoginData(login_data);
+  try {
+    return command_stream_->Login();
+  } catch (const std::runtime_error &e) {
+    AERROR << "GNSS command login failed: " << e.what();
+    return false;
+  }
 }
 
 bool RawStream::Logout() {
+  if (!command_stream_) {
+    return config_.logout_commands().empty();
+  }
   for (const auto &logout_command : config_.logout_commands()) {
-    data_stream_->write(logout_command);
-    AINFO << "Logout command: " << logout_command;
+    try {
+      if (command_stream_->write(logout_command) != logout_command.size()) {
+        AERROR << "Incomplete GNSS logout command";
+        return false;
+      }
+    } catch (const std::runtime_error &e) {
+      AERROR << "GNSS command logout failed: " << e.what();
+      return false;
+    }
   }
   return true;
 }
@@ -462,9 +479,14 @@ void RawStream::StreamStatusCheck() {
     stream_status_.set_rtk_stream_out_type(report_stream_status);
   }
 
-  if (status_report) {
+  const double now = cyber::Time::Now().ToSecond();
+  if (status_report || now - last_stream_status_time_ >= 1.0) {
+    stream_status_.set_rtk_received_bytes(rtk_received_bytes_.load());
+    stream_status_.set_rtk_forwarded_bytes(rtk_forwarded_bytes_.load());
+    stream_status_.set_rtk_forward_errors(rtk_forward_errors_.load());
     common::util::FillHeader("gnss", &stream_status_);
     stream_writer_->Write(stream_status_);
+    last_stream_status_time_ = now;
   }
 }
 
@@ -482,8 +504,25 @@ void RawStream::DataSpin() {
       msg_pub->set_data(reinterpret_cast<const char *>(buffer_), length);
       raw_writer_->Write(msg_pub);
       data_parser_ptr_->ParseRawData(msg_pub->data());
-      if (push_location_) {
+      if (push_location_ &&
+          !(config_.has_rtk_to() && config_.rtk_to().is_data_stream())) {
         PushGGA();
+      }
+    }
+    if (push_location_ && out_rtk_stream_ && config_.has_rtk_to() &&
+        config_.rtk_to().is_data_stream()) {
+      size_t count = 0;
+      try {
+        std::lock_guard<std::mutex> lock(out_rtk_stream_mutex_);
+        auto tcp = std::dynamic_pointer_cast<hal::TcpStream>(out_rtk_stream_);
+        if (tcp && tcp->Readable(0)) {
+          count = tcp->read(buffer_, BUFFER_SIZE);
+        }
+      } catch (const std::runtime_error &e) {
+        AERROR_EVERY(20) << "Read duplex rtk_to failed: " << e.what();
+      }
+      if (count > 0) {
+        PushGGAFromRtkTo(buffer_, count);
       }
     }
     StreamStatusCheck();
@@ -506,6 +545,7 @@ void RawStream::RtkSpin() {
              << "Please check if the network connection is stable.";
     }
     if (length > 0) {
+      rtk_received_bytes_.fetch_add(length);
       if (rtcm_stream_ != nullptr) {
         rtcm_stream_->write(reinterpret_cast<const char *>(buffer_rtk_),
                             length);
@@ -517,8 +557,9 @@ void RawStream::RtkSpin() {
         if (out_rtk_stream_ == nullptr) {
           continue;
         }
-        size_t ret = out_rtk_stream_->write(buffer_rtk_, length);
+        const size_t ret = ForwardRtcm(buffer_rtk_, length);
         if (ret != length) {
+          rtk_forward_errors_.fetch_add(1);
           AERROR << "Expect write out rtk stream bytes " << length
                  << " but got " << ret;
         }
@@ -529,6 +570,41 @@ void RawStream::RtkSpin() {
     // TODO(All): Make this configurable or use a timer or use blocking read or
     // event driven read
     cyber::Duration(0.05).Sleep();
+  }
+}
+
+size_t RawStream::ForwardRtcm(const uint8_t *data, size_t length) {
+  size_t forwarded = 0;
+  try {
+    std::lock_guard<std::mutex> lock(out_rtk_stream_mutex_);
+    while (forwarded < length) {
+      const size_t written =
+          out_rtk_stream_->write(data + forwarded, length - forwarded);
+      if (written == 0 || written > length - forwarded) {
+        break;
+      }
+      forwarded += written;
+      rtk_forwarded_bytes_.fetch_add(written);
+    }
+  } catch (const std::runtime_error &e) {
+    AERROR << "Forward RTK stream failed: " << e.what();
+  }
+  return forwarded;
+}
+
+void RawStream::PushGGAFromRtkTo(const uint8_t *data, size_t length) {
+  if (!in_rtk_stream_) {
+    AERROR << "Cannot forward GPGGA without an RTK input stream";
+    return;
+  }
+  for (const auto &message : rtk_to_gpgga_parser_.Consume(data, length)) {
+    try {
+      if (in_rtk_stream_->write(message) != message.size()) {
+        AERROR << "Incomplete GPGGA uplink";
+      }
+    } catch (const std::runtime_error &e) {
+      AERROR << "GPGGA uplink failed: " << e.what();
+    }
   }
 }
 

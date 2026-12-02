@@ -59,6 +59,8 @@ enum MessageId : uint16_t {
   GLOEPHEMERIS = 723,
   GPSEPHEMERIS = 7,
   RANGE = 43,
+  RANGECMP = 140,
+  GALEPHEMERIS = 1122,
   HEADING = 971,
   IMURATECORRIMUS = 1362,
 };
@@ -188,6 +190,48 @@ enum class DatumId : uint32_t {
   // We only use WGS-84.
   WGS84 = 61,
 };
+
+struct GalEphemeris {
+  uint32_t prn;
+  uint32_t fnav_received;
+  uint32_t inav_received;
+  uint8_t e1b_health;
+  uint8_t e5a_health;
+  uint8_t e5b_health;
+  uint8_t e1b_dvs;
+  uint8_t e5a_dvs;
+  uint8_t e5b_dvs;
+  uint8_t sisa;
+  uint8_t reserved;
+  uint32_t iod_nav;
+  uint32_t toe;
+  double root_a;
+  double delta_n;
+  double m0;
+  double ecc;
+  double omega;
+  double cuc;
+  double cus;
+  double crc;
+  double crs;
+  double cic;
+  double cis;
+  double i0;
+  double idot;
+  double omega0;
+  double omegadot;
+  uint32_t fnav_toc;
+  double fnav_af0;
+  double fnav_af1;
+  double fnav_af2;
+  uint32_t inav_toc;
+  double inav_af0;
+  double inav_af1;
+  double inav_af2;
+  double e1_e5a_bgd;
+  double e1_e5b_bgd;
+};
+static_assert(sizeof(GalEphemeris) == 220, "Incorrect Galileo ephemeris size");
 
 struct BDS_Ephemeris {
   uint32_t satellite_id;  // ID/ranging code

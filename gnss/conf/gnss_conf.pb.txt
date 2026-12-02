@@ -53,8 +53,12 @@ wheel_parameters: "SETWHEELPARAMETERS 100 1 1\r\n"
 
 #########################################################################
 # Disabled receiver-command examples. Uncommenting login_commands DOES send
-# commands during startup/reconnection (currently through the data stream).
+# commands during startup/reconnection through the configured command stream.
 # imu_type and corrimu_rate_hz must match the receiver's actual setup.
+# CGI230 requires imu_type: SCHA634_D03 and receiver_model: CGI230.
+# Its default raw/corrected IMU rate is 100 Hz and orientation is 5; set
+# use_projected_frame explicitly if grid-frame pose and velocity are desired
+# or disabled. Choose the UTM zone and device ports for the installation.
 #
 # RAWIMUSX ONNEW: native IMU rate (model dependent; ADIS16488/ISA100C: 200 Hz).
 # INSPVAS/CORRIMUDATAS ONTIME 0.01: 100 Hz; BESTGNSSPOS/VEL and INSCOV: 1 Hz.
@@ -75,6 +79,9 @@ wheel_parameters: "SETWHEELPARAMETERS 100 1 1\r\n"
 
 # login_commands: "log bestgnssposb ontime 1\r\n"
 # login_commands: "log bestgnssvelb ontime 1\r\n"
+# BESTVEL publication requires the receiver to send BESTVEL on this stream;
+# confirm its support, output rate, and bandwidth before enabling.
+# login_commands: "log bestvelb ontime 0.2\r\n"
 # login_commands: "log bestposb ontime 1\r\n"
 # login_commands: "log INSPVAXB ontime 0.5\r\n"
 # login_commands: "log INSPVASB ontime 0.01\r\n"
@@ -93,6 +100,28 @@ wheel_parameters: "SETWHEELPARAMETERS 100 1 1\r\n"
 
 # login_commands: "log imutoantoffsetsb once\r\n"
 # login_commands: "log vehiclebodyrotationb onchanged\r\n"
+
+# Optional diagnostic-only example for the 2026-11-26 CGI230 recording.
+# These values are NOT calibrated safety limits or fusion authorization.
+# Set the receiver logs, source and thresholds for each installation. The
+# output is a stream of POSITION, HEADING, ROVER_OBSERVATION and (when
+# endpoint epochs match within 1 ms) POSITION_VELOCITY events, not a health
+# snapshot. Missing/unchecked checks remain UNKNOWN. Consumers need their
+# own freshness watchdog. A type-8 Doppler residual does not prove independent
+# position and velocity errors. A backwards receiver clock clears temporal
+# history; temporal checks will not resume until time passes the previous epoch
+# (restart the parser after a deliberate replay/clock reset).
+# diagnostic_fixed_cooldown_s: 2.0
+# diagnostic_max_position_gap_s: 0.5
+# diagnostic_max_position_speed_mps: 45.0
+# diagnostic_max_position_accel_mps2: 15.0
+# diagnostic_min_position_satellites: 8
+# diagnostic_max_differential_age_s: 3.0
+# diagnostic_baseline_length_m: 0.75
+# diagnostic_baseline_tolerance_m: 0.10
+# diagnostic_max_observation_gap_s: 2.0
+# diagnostic_doppler_velocity_source: DOPPLER_SOURCE_BEST
+# diagnostic_max_position_velocity_residual_mps: 0.5
 
 logout_commands: "EVENTOUTCONTROL MARK2 DISABLE\r\n"
 logout_commands: "EVENTOUTCONTROL MARK1 DISABLE\r\n"

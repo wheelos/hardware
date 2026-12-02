@@ -21,6 +21,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 #include "wheelos_msgs/sensor_msgs/gnss_raw_observation.pb.h"
@@ -36,6 +37,7 @@ class Rtcm3Parser : public Parser {
  public:
   explicit Rtcm3Parser(const config::Config &config);
   explicit Rtcm3Parser(bool is_base_satation);
+  ~Rtcm3Parser() override;
 
   virtual std::vector<ParsedMessage> ParseAllMessages() override;
 
@@ -45,22 +47,22 @@ class Rtcm3Parser : public Parser {
   }
 
  private:
+  friend class Rtcm3ParserTest;
   void SetObservationTime();
   bool SetStationPosition();
   void FillKepplerOrbit(const eph_t &eph,
                         apollo::drivers::gnss::KepplerOrbit *keppler_orbit);
   void FillGlonassOrbit(const geph_t &eph,
                         apollo::drivers::gnss::GlonassOrbit *keppler_orbit);
-  bool ProcessObservation(
-      apollo::drivers::gnss::EpochObservation *observation_msg);
-  bool ProcessEphemerides(apollo::drivers::gnss::GnssEphemeris *ephemeris_msg);
+  bool ProcessObservation();
+  bool ProcessEphemerides();
   bool ProcessStationParameters();
 
  private:
   bool is_base_station_ = false;
   bool init_flag_;
 
-  rtcm_t rtcm_;
+  rtcm_t rtcm_{};
 
   struct Point3D {
     double x;

@@ -14,6 +14,10 @@ message StreamStatus {
   optional Type ins_stream_type = 2 [default = DISCONNECTED];
   optional Type rtk_stream_in_type = 3 [default = DISCONNECTED];
   optional Type rtk_stream_out_type = 4 [default = DISCONNECTED];
+  optional uint64 rtk_received_bytes = 5;
+  // Bytes accepted by the output stream, not proof of receiver decoding.
+  optional uint64 rtk_forwarded_bytes = 6;
+  optional uint64 rtk_forward_errors = 7;
 }
 
 message InsStatus {

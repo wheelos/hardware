@@ -33,7 +33,16 @@ bool GnssDriverComponent::Init() {
                                  config_file_path_);
     return false;
   }
-  AINFO << "Gnss config: " << gnss_config.DebugString();
+  auto public_config = gnss_config;
+  for (auto* stream :
+       {public_config.mutable_data(), public_config.mutable_command(),
+        public_config.mutable_rtk_from(), public_config.mutable_rtk_to()}) {
+    if (stream->has_ntrip()) {
+      stream->mutable_ntrip()->set_user("<redacted>");
+      stream->mutable_ntrip()->set_password("<redacted>");
+    }
+  }
+  AINFO << "Gnss config: " << public_config.DebugString();
 
   raw_stream_.reset(new RawStream(gnss_config, node_));
 

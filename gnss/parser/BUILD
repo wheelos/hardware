@@ -42,7 +42,7 @@ cc_library(
     include_prefix = "modules/drivers/gnss/parser",
     strip_include_prefix = "/parser",
     deps = [
-        "//third_party/rtklib",
+        "@rtklib",
         "@wheelos_msgs//wheelos_msgs/sensor_msgs:gnss_raw_observation_cc_proto",
     ],
 )
@@ -123,6 +123,24 @@ cc_library(
     ],
 )
 
+cc_test(
+    name = "data_parser_test",
+    size = "small",
+    srcs = ["data_parser_test.cc"],
+    data = [
+        "@proj//:data_proj_db",
+        "@proj//:data/proj.ini",
+    ],
+    env = {"GNSS_TEST_PROJ_DB": "$(rootpath @proj//:data_proj_db)"},
+    deps = [
+        ":data_parser",
+        ":parser_factory",
+        "@com_google_googletest//:gtest_main",
+        "@core//cyber",
+        "@wheelos_common//modules/common/adapters:adapter_gflags",
+    ],
+)
+
 cc_library(
     name = "rtcm_parser",
     srcs = [
@@ -133,13 +151,12 @@ cc_library(
         "rtcm_decode.h",
         "rtcm_parser.h",
     ],
-    copts = ["-Ithird_party/rtklib"],
     include_prefix = "modules/drivers/gnss/parser",
     strip_include_prefix = "/parser",
     deps = [
         "//parser/rtcm3:rtcm3_parser",
         "//proto:config_cc_proto",
-        "//third_party/rtklib",
+        "@rtklib",
         "//util",
         "@core//cyber",
         "@wheelos_common//modules/common/adapters:adapter_gflags",

@@ -67,10 +67,17 @@ message Stream {
     Ntrip ntrip = 5;
   }
   optional bool push_location = 6;
+  // Receive GPGGA from a separate duplex TCP rtk_to stream.
+  optional bool is_data_stream = 8 [default = false];
 }
 
 // Device-specific configuration.
 message NovatelConfig {
+  enum ReceiverModel {
+    NOVATEL = 0;
+    CGI230 = 1;
+    OEM7 = 2;
+  }
   // Driver-only raw enclosure -> FLU mapping, with the wire's negative Y
   // already undone: 5 -> (Y,-X,Z); 6 -> (X,-Y,-Z). Other values are rejected.
   // Does not send SETIMUORIENTATION or apply SETINSROTATION/lever arms.
@@ -82,6 +89,10 @@ message NovatelConfig {
   optional double corrimu_rate_hz = 2;
   // Required for SCHA634_D03 RAWIMU: actual receiver output rate, in Hz.
   optional double rawimu_rate_hz = 3;
+  optional ReceiverModel receiver_model = 4 [default = NOVATEL];
+  // When unset, CGI230 defaults to projected grid axes and legacy models
+  // preserve their existing true-ENU velocity and attitude behavior.
+  optional bool use_projected_frame = 5;
 }
 
 message UbloxConfig {}
@@ -153,4 +164,32 @@ message Config {
   //
   optional bool is_base_station = 15;
   optional string rtk_dump_folder = 16;
+  optional string gnss_velocity_topic = 17
+      [default = "/apollo/sensor/gnss/velocity"];
+  optional string gnss_diagnostics_topic = 18
+      [default = "/apollo/sensor/gnss/diagnostics"];
+  // Both parameters are required to evaluate continuous FIXED dwell.
+  optional double diagnostic_fixed_cooldown_s = 19;
+  optional double diagnostic_max_position_gap_s = 20;
+  // Both parameters are required to check the dual-antenna baseline.
+  optional double diagnostic_baseline_length_m = 21;
+  optional double diagnostic_baseline_tolerance_m = 22;
+  // Required for cross-epoch rover primary-signal diagnostics.
+  optional double diagnostic_max_observation_gap_s = 23;
+  // Both limits and diagnostic_max_position_gap_s are required for checks.
+  // proj4_text must use a suitable local metric projection.
+  optional double diagnostic_max_position_speed_mps = 24;
+  optional double diagnostic_max_position_accel_mps2 = 25;
+  // Optional diagnostic-only receiver quality limits.
+  optional uint32 diagnostic_min_position_satellites = 26;
+  optional double diagnostic_max_differential_age_s = 27;
+  optional double diagnostic_max_position_velocity_residual_mps = 28;
+  enum DopplerVelocitySource {
+    DOPPLER_SOURCE_UNCONFIGURED = 0;
+    DOPPLER_SOURCE_BEST_GNSS = 1;
+    DOPPLER_SOURCE_BEST = 2;
+  }
+  // Select exactly one receiver log family; no automatic cross-source mixing.
+  optional DopplerVelocitySource diagnostic_doppler_velocity_source = 29
+      [default = DOPPLER_SOURCE_UNCONFIGURED];
 }

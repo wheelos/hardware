@@ -7,7 +7,6 @@ cc_library(
         "novatel_messages.h",
         "novatel_parser.h",
     ],
-    copts = ["-Ithird_party/rtklib"],
     include_prefix = "modules/drivers/gnss/parser/novatel",
     strip_include_prefix = "/parser/novatel",
     visibility = ["//visibility:public"],
@@ -15,7 +14,7 @@ cc_library(
         "//parser",
         "//parser:rtcm_decode",
         "//proto:config_cc_proto",
-        "//third_party/rtklib",
+        "@rtklib",
         "//util",
         "@core//cyber",
         "@wheelos_common//modules/common/adapters:adapter_gflags",
@@ -43,5 +42,17 @@ cc_test(
         "@bazel_tools//tools/cpp/runfiles",
         "@com_google_googletest//:gtest_main",
         "@wheelos_common//modules/common/util:time_conversion",
+    ],
+)
+
+cc_test(
+    name = "record_replay_test",
+    size = "large",
+    srcs = ["record_replay_test.cc"],
+    deps = [
+        ":novatel_parser",
+        "//parser/rtcm3:rtcm3_parser",
+        "@com_google_googletest//:gtest_main",
+        "@wheelos_msgs//wheelos_msgs/localization_msgs:imu_cc_proto",
     ],
 )

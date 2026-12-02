@@ -15,6 +15,7 @@
 #include "modules/drivers/gnss/parser/parser_factory.h"
 
 #include <memory>
+#include <utility>
 
 #include "cyber/common/log.h"
 #ifdef GNSS_WITH_FORSENSE
@@ -45,8 +46,10 @@ std::unique_ptr<Parser> ParserFactory::Create(const config::Config& config) {
       return std::make_unique<HuaceParser>(config);
 #endif
 #ifdef GNSS_WITH_NOVATEL
-    case config::Stream::NOVATEL_BINARY:
-      return std::make_unique<NovatelParser>(config);
+    case config::Stream::NOVATEL_BINARY: {
+      auto parser = std::make_unique<NovatelParser>(config);
+      return parser->IsConfigValid() ? std::move(parser) : nullptr;
+    }
 #endif
     default:
       AERROR << "GNSS format is unsupported or not compiled into this build: "

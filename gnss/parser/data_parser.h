@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <deque>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,6 +27,8 @@
 
 #include <proj.h>
 
+#include "modules/drivers/gnss/proto/config.pb.h"
+#include "modules/drivers/gnss/proto/gnss_status.pb.h"
 #include "wheelos_msgs/localization_msgs/gps.pb.h"
 #include "wheelos_msgs/localization_msgs/imu.pb.h"
 #include "wheelos_msgs/sensor_msgs/gnss.pb.h"
@@ -33,8 +37,6 @@
 #include "wheelos_msgs/sensor_msgs/heading.pb.h"
 #include "wheelos_msgs/sensor_msgs/imu.pb.h"
 #include "wheelos_msgs/sensor_msgs/ins.pb.h"
-#include "modules/drivers/gnss/proto/config.pb.h"
-#include "modules/drivers/gnss/proto/gnss_status.pb.h"
 
 #include "cyber/cyber.h"
 #include "modules/drivers/gnss/parser/parser.h"
@@ -78,6 +80,16 @@ class DataParser {
   }
 
  private:
+  friend class DataParserTest;
+  bool GridFactors(const Ins& ins, double* angle, double* east_scale,
+                   double* north_scale);
+  bool FillOdometry(const Ins& ins, apollo::localization::Gps* gps);
+  bool UpdateInsStatus(Ins::Type type, double now);
+  GnssDiagnostics PositionDiagnostics(const Gnss& position);
+  GnssDiagnostics HeadingDiagnostics(const Heading& heading) const;
+  GnssDiagnostics ObservationDiagnostics(const EpochObservation& observation);
+  std::vector<GnssDiagnostics> DopplerDiagnostics(const Gnss& message,
+                                                  bool is_position);
   // Dispatches parsed Protobuf messages to the appropriate handling function.
   void DispatchMessage(Parser::MessageType type,
                        const Parser::ProtoMessagePtr& msg_ptr);
@@ -93,6 +105,7 @@ class DataParser {
   void PublishEphemeris(const Parser::ProtoMessagePtr& msg_ptr);
   void PublishObservation(const Parser::ProtoMessagePtr& msg_ptr);
   void PublishHeading(const Parser::ProtoMessagePtr& msg_ptr);
+  void PublishVelocity(const Parser::ProtoMessagePtr& msg_ptr);
 
   // Checks and updates internal status based on Ins message.
   void CheckInsStatus(const std::shared_ptr<Ins>& ins);
@@ -108,9 +121,33 @@ class DataParser {
   GnssStatus gnss_status_;
   InsStatus ins_status_;
   uint32_t ins_status_record_ = static_cast<uint32_t>(0);
+  double last_ins_status_publish_ts_ = 0.0;
+  double diagnostic_last_position_time_ = 0.0;
+  double diagnostic_fixed_since_ = 0.0;
+  double diagnostic_kinematic_time_ = 0.0;
+  double diagnostic_position_e_ = 0.0;
+  double diagnostic_position_n_ = 0.0;
+  double diagnostic_previous_interval_s_ = 0.0;
+  double diagnostic_velocity_e_ = 0.0;
+  double diagnostic_velocity_n_ = 0.0;
+  struct DopplerPosition {
+    Gnss position;
+    bool reported = false;
+  };
+  std::deque<DopplerPosition> diagnostic_doppler_positions_;
+  std::deque<Gnss> diagnostic_doppler_velocities_;
+  double diagnostic_doppler_position_high_water_ = 0.0;
+  struct PrimarySignal {
+    std::string code;
+    bool has_lli = false;
+    uint32_t lli = 0;
+  };
+  double diagnostic_last_observation_time_ = 0.0;
+  std::map<std::pair<int, uint32_t>, PrimarySignal> diagnostic_primary_signals_;
 
   PJ_CONTEXT* proj_context_;
   PJ* proj_transform_;
+  PJ* map_projection_ = nullptr;
 
   // Map to store raw messages (currently only GPGGA). See comments for
   // MessageMap type.
@@ -137,6 +174,9 @@ class DataParser {
   std::shared_ptr<apollo::cyber::Writer<EpochObservation>>
       epochobservation_writer_ = nullptr;
   std::shared_ptr<apollo::cyber::Writer<Heading>> heading_writer_ = nullptr;
+  std::shared_ptr<apollo::cyber::Writer<Gnss>> velocity_writer_ = nullptr;
+  std::shared_ptr<apollo::cyber::Writer<GnssDiagnostics>> diagnostics_writer_ =
+      nullptr;
 };
 
 }  // namespace gnss

@@ -25,8 +25,10 @@
 #include <string>
 #include <vector>
 
-#include "tools/cpp/runfiles/runfiles.h"
 #include "gtest/gtest.h"
+
+#include "tools/cpp/runfiles/runfiles.h"
+
 #include "modules/common/util/time_conversion.h"
 
 namespace apollo {
@@ -36,7 +38,8 @@ namespace {
 
 // Wire offsets and units are from the OEM6/OEM7 log definitions, independent
 // of the packed production structures.
-template <typename T> void Put(std::string *data, size_t offset, T value) {
+template <typename T>
+void Put(std::string *data, size_t offset, T value) {
   std::memcpy(data->data() + offset, &value, sizeof(value));
 }
 
@@ -77,7 +80,7 @@ std::string Frame(uint16_t id, const std::string &payload,
 
 std::string RawPayload(double seconds = 100.0) {
   std::string payload(40, '\0');
-  payload[1] = 26; // ISA100C
+  payload[1] = 26;  // ISA100C
   Put<uint16_t>(&payload, 2, 2200);
   Put(&payload, 4, seconds);
   Put<int32_t>(&payload, 16, 2500000);
@@ -106,8 +109,8 @@ std::string PvaPayload(double seconds = 100.0) {
   Put(&payload, 12, 37.0);
   Put(&payload, 20, -122.0);
   Put(&payload, 28, 25.0);
-  Put(&payload, 36, 2.0); // north
-  Put(&payload, 44, 3.0); // east
+  Put(&payload, 36, 2.0);  // north
+  Put(&payload, 44, 3.0);  // east
   Put(&payload, 52, 4.0);
   Put(&payload, 60, 10.0);
   Put(&payload, 68, 20.0);
@@ -215,8 +218,9 @@ TEST(NovatelParserTest, SCHA634D03RawCountsUseReceiverScaleAndOutputRate) {
   Put<uint32_t>(&wide_count_payload, 0, 2243);
   Put<uint16_t>(&wide_count_payload, 16, 63968);
   Put<uint16_t>(&wide_count_payload, 18, 0);
-  const auto wide_count = Parse(
-      &parser, Frame(novatel::RAWIMU, wide_count_payload, false, 100000, 0, 20));
+  const auto wide_count =
+      Parse(&parser,
+            Frame(novatel::RAWIMU, wide_count_payload, false, 100000, 0, 20));
   ASSERT_EQ(1u, wide_count.size());
   EXPECT_NEAR(63968.0 * 100.0 / 655360.0,
               Message<Imu>(wide_count[0])->linear_acceleration().z(), 1e-9);
@@ -225,8 +229,8 @@ TEST(NovatelParserTest, SCHA634D03RawCountsUseReceiverScaleAndOutputRate) {
   Put<uint32_t>(&signed_count_payload, 0, 2243);
   Put<int32_t>(&signed_count_payload, 16, -1568);
   const auto signed_count =
-      Parse(&parser, Frame(novatel::RAWIMU, signed_count_payload, false,
-                           100000, 0, 20));
+      Parse(&parser,
+            Frame(novatel::RAWIMU, signed_count_payload, false, 100000, 0, 20));
   ASSERT_EQ(1u, signed_count.size());
   EXPECT_NEAR(-1568.0 * 100.0 / 655360.0,
               Message<Imu>(signed_count[0])->linear_acceleration().z(), 1e-9);
@@ -237,8 +241,7 @@ TEST(NovatelParserTest, SCHA634D03RawCountsUseReceiverScaleAndOutputRate) {
   ASSERT_EQ(1u, faster_output.size());
   EXPECT_NEAR(20.0, Message<Imu>(faster_output[0])->linear_acceleration().z(),
               1e-9);
-  EXPECT_NEAR(0.005, Message<Imu>(faster_output[0])->measurement_span(),
-              1e-9);
+  EXPECT_NEAR(0.005, Message<Imu>(faster_output[0])->measurement_span(), 1e-9);
 
   config.mutable_novatel_config()->clear_rawimu_rate_hz();
   NovatelParser missing_rate(config);
@@ -269,9 +272,8 @@ TEST(NovatelParserTest, ParsesHeaderTimedStatusesWithoutInventingTime) {
       &ins_status_parser,
       Frame(novatel::INSPVAX, ins_status_payload, true, 100000, 2200, 200));
   ASSERT_EQ(1u, timed_ins_status.size());
-  EXPECT_DOUBLE_EQ(
-      common::util::GpsToUnixSeconds(2200.0 * 604800 + 100),
-      Message<InsStat>(timed_ins_status[0])->measurement_time());
+  EXPECT_DOUBLE_EQ(common::util::GpsToUnixSeconds(2200.0 * 604800 + 100),
+                   Message<InsStat>(timed_ins_status[0])->measurement_time());
 
   std::string heading_payload(44, '\0');
   NovatelParser heading_parser;
@@ -282,8 +284,8 @@ TEST(NovatelParserTest, ParsesHeaderTimedStatusesWithoutInventingTime) {
   EXPECT_FALSE(Message<Heading>(heading[0])->has_measurement_time());
 
   std::string position_payload(72, '\0');
-  Put<uint32_t>(&position_payload, 0, 1);   // INSUFFICIENT_OBS
-  Put<uint32_t>(&position_payload, 36, 61); // WGS84 datum
+  Put<uint32_t>(&position_payload, 0, 1);    // INSUFFICIENT_OBS
+  Put<uint32_t>(&position_payload, 36, 61);  // WGS84 datum
   NovatelParser position_parser;
   const auto position = Parse(
       &position_parser, invalid_header(novatel::BESTGNSSPOS, position_payload));
@@ -386,7 +388,7 @@ TEST(NovatelParserTest, RejectsTypeConflictsFaultsAndUnsupportedMapping) {
   fault[0] = 1;
   EXPECT_TRUE(Parse(&parser, Frame(novatel::RAWIMUSX, fault)).empty());
   auto unknown = RawPayload();
-  unknown[1] = 61; // OEM7 G370, not the configuration enum's EPSON_G354.
+  unknown[1] = 61;  // OEM7 G370, not the configuration enum's EPSON_G354.
   EXPECT_TRUE(Parse(&parser, Frame(novatel::RAWIMUSX, unknown)).empty());
   ASSERT_EQ(1u, Parse(&parser, Frame(novatel::RAWIMUSX, RawPayload())).size());
   EXPECT_TRUE(Parse(&parser, Frame(novatel::RAWIMUSX, RawPayload())).empty());
@@ -438,9 +440,8 @@ TEST(NovatelParserTest, GpsWeekRolloverAndLargeWeeksDoNotOverflow) {
   Put<uint16_t>(&rollover, 2, 2201);
   const auto next = Parse(&parser, Frame(novatel::RAWIMUSX, rollover));
   ASSERT_EQ(1u, next.size());
-  EXPECT_DOUBLE_EQ(
-      common::util::GpsToUnixSeconds(2201.0 * 604800),
-      Message<Imu>(next[0])->measurement_time());
+  EXPECT_DOUBLE_EQ(common::util::GpsToUnixSeconds(2201.0 * 604800),
+                   Message<Imu>(next[0])->measurement_time());
   Put<uint16_t>(&rollover, 2, 5000);
   const auto future = Parse(&parser, Frame(novatel::RAWIMUSX, rollover));
   ASSERT_EQ(1u, future.size());
@@ -504,7 +505,7 @@ TEST(NovatelParserTest, EphemerisSnapshotsDoNotRetainOtherConstellations) {
   std::string gps(224, '\0');
   Put<uint32_t>(&gps, 0, 3);
   Put<uint32_t>(&gps, 24, 2200);
-  Put(&gps, 40, 26560000.0); // semi-major axis [m]
+  Put(&gps, 40, 26560000.0);  // semi-major axis [m]
   const auto gps_messages =
       Parse(&parser, Frame(novatel::GPSEPHEMERIS, gps, false));
   ASSERT_EQ(1u, gps_messages.size());
@@ -559,11 +560,24 @@ TEST(NovatelParserTest, FixedStationIdsAndGnssStatusHaveNoStaleFields) {
   NovatelParser parser;
   const auto best = Parse(&parser, Frame(novatel::BESTGNSSPOS, pos, false));
   ASSERT_EQ(2u, best.size());
+  EXPECT_EQ(Gnss::BEST_GNSS_POSITION,
+            Message<Gnss>(best[1])->position_source());
+  EXPECT_EQ(10, Message<Gnss>(best[1])->num_sats());
+  EXPECT_EQ(12u, Message<Gnss>(best[1])->num_sats_tracked());
+  EXPECT_TRUE(Message<Gnss>(best[1])->satellite_counts_valid());
+  EXPECT_FLOAT_EQ(1.0f, Message<Gnss>(best[1])->differential_age());
   EXPECT_EQ("ABCD", Message<GnssBestPose>(best[0])->base_station_id());
   EXPECT_DOUBLE_EQ(25.0, Message<Gnss>(best[1])->position().height());
   EXPECT_FALSE(Message<Gnss>(best[1])->has_linear_velocity());
+  const auto bestpos = Parse(&parser, Frame(novatel::BESTPOS, pos, false));
+  ASSERT_EQ(1u, bestpos.size());
+  EXPECT_EQ(Gnss::BEST_POSITION, Message<Gnss>(bestpos[0])->position_source());
+  const auto psrpos = Parse(&parser, Frame(novatel::PSRPOS, pos, false));
+  ASSERT_EQ(1u, psrpos.size());
+  EXPECT_EQ(Gnss::PSEUDORANGE_POSITION,
+            Message<Gnss>(psrpos[0])->position_source());
   auto failed = pos;
-  Put<uint32_t>(&failed, 0, 1); // INSUFFICIENT_OBS
+  Put<uint32_t>(&failed, 0, 1);  // INSUFFICIENT_OBS
   Put(&failed, 8, std::numeric_limits<double>::quiet_NaN());
   const auto status =
       Parse(&parser, Frame(novatel::BESTGNSSPOS, failed, false));
@@ -586,11 +600,30 @@ TEST(NovatelParserTest, FixedStationIdsAndGnssStatusHaveNoStaleFields) {
   Put(&vel, 24, 90.0);
   const auto velocity = Parse(&parser, Frame(novatel::BESTGNSSVEL, vel, false));
   ASSERT_EQ(1u, velocity.size());
+  EXPECT_EQ(Parser::MessageType::GNSS_VELOCITY, velocity[0].first);
   const auto gnss = Message<Gnss>(velocity[0]);
   EXPECT_FALSE(gnss->has_position());
   EXPECT_FALSE(gnss->has_solution_status());
   EXPECT_NEAR(10.0, gnss->linear_velocity().x(), 1e-12);
   EXPECT_FLOAT_EQ(0.25f, gnss->velocity_latency());
+  EXPECT_EQ(0u, gnss->velocity_solution_status());
+  EXPECT_EQ(8u, gnss->velocity_type());
+  EXPECT_EQ(Gnss::BEST_GNSS_VELOCITY, gnss->velocity_source());
+  Put<uint32_t>(&vel, 0, 1);
+  const auto invalid_velocity =
+      Parse(&parser, Frame(novatel::BESTVEL, vel, false));
+  ASSERT_EQ(1u, invalid_velocity.size());
+  EXPECT_EQ(Gnss::BEST_VELOCITY,
+            Message<Gnss>(invalid_velocity[0])->velocity_source());
+  EXPECT_EQ(1u, Message<Gnss>(invalid_velocity[0])->velocity_solution_status());
+  EXPECT_EQ(8u, Message<Gnss>(invalid_velocity[0])->velocity_type());
+  EXPECT_FALSE(Message<Gnss>(invalid_velocity[0])->has_linear_velocity());
+  Put<uint32_t>(&vel, 0, 0);
+  Put(&vel, 24, 361.0);
+  const auto invalid_track =
+      Parse(&parser, Frame(novatel::BESTGNSSVEL, vel, false));
+  ASSERT_EQ(1u, invalid_track.size());
+  EXPECT_FALSE(Message<Gnss>(invalid_track[0])->has_linear_velocity());
   std::string heading(44, '\0');
   heading.replace(32, 4, "WXYZ");
   heading[36] = 12;
@@ -603,15 +636,25 @@ TEST(NovatelParserTest, RejectsInvalidHeadingAndUnsafeEphemerisConversions) {
   NovatelParser parser;
   std::string heading(44, '\0');
   Put<float>(&heading, 12, std::numeric_limits<float>::quiet_NaN());
-  EXPECT_TRUE(Parse(&parser, Frame(novatel::HEADING, heading, false)).empty());
+  const auto invalid_heading =
+      Parse(&parser, Frame(novatel::HEADING, heading, false));
+  ASSERT_EQ(1u, invalid_heading.size());
+  EXPECT_EQ(Parser::MessageType::GNSS_DIAGNOSTIC, invalid_heading[0].first);
+  EXPECT_EQ(GnssDiagnostics::FAIL,
+            Message<GnssDiagnostics>(invalid_heading[0])->heading_solution());
+  EXPECT_TRUE(
+      Message<GnssDiagnostics>(invalid_heading[0])->has_measurement_time());
   Put<float>(&heading, 12, 90.0f);
   Put<float>(&heading, 24, -1.0f);
-  EXPECT_TRUE(Parse(&parser, Frame(novatel::HEADING, heading, false)).empty());
+  const auto invalid_std =
+      Parse(&parser, Frame(novatel::HEADING, heading, false));
+  ASSERT_EQ(1u, invalid_std.size());
+  EXPECT_EQ(Parser::MessageType::GNSS_DIAGNOSTIC, invalid_std[0].first);
   Put<float>(&heading, 24, 0.5f);
   ASSERT_EQ(1u, Parse(&parser, Frame(novatel::HEADING, heading, false)).size());
   std::string gps(224, '\0');
   Put<uint32_t>(&gps, 24, 2200);
-  Put(&gps, 40, -1.0); // sqrt(A) would be invalid.
+  Put(&gps, 40, -1.0);  // sqrt(A) would be invalid.
   EXPECT_TRUE(Parse(&parser, Frame(novatel::GPSEPHEMERIS, gps, false)).empty());
   Put(&gps, 40, 26560000.0);
   Put(&gps, 216, std::numeric_limits<double>::quiet_NaN());
@@ -620,13 +663,29 @@ TEST(NovatelParserTest, RejectsInvalidHeadingAndUnsafeEphemerisConversions) {
   const auto valid = Parse(&parser, Frame(novatel::GPSEPHEMERIS, gps, false));
   ASSERT_EQ(1u, valid.size());
   EXPECT_EQ(2u, Message<GnssEphemeris>(valid[0])->keppler_orbit().accuracy());
-  Put(&gps, 64, std::numeric_limits<double>::quiet_NaN()); // eccentricity
+  EXPECT_DOUBLE_EQ(
+      2.0, Message<GnssEphemeris>(valid[0])->keppler_orbit().accuracy_m());
+  EXPECT_EQ(SAT_HEALTH_GOOD,
+            Message<GnssEphemeris>(valid[0])->keppler_orbit().health_status());
+  Put(&gps, 64, std::numeric_limits<double>::quiet_NaN());  // eccentricity
   EXPECT_TRUE(Parse(&parser, Frame(novatel::GPSEPHEMERIS, gps, false)).empty());
   std::string bds(196, '\0');
-  Put(&bds, 76, 5153.795); // sqrt(A), after AODE/TOE (RTKLIB decoder).
+  Put(&bds, 76, 5153.795);  // sqrt(A), after AODE/TOE (RTKLIB decoder).
   Put(&bds, 8, 4.0);
-  ASSERT_EQ(1u,
-            Parse(&parser, Frame(novatel::BDSEPHEMERIS, bds, false)).size());
+  Put<uint32_t>(&bds, 16, 1);
+  Put(&bds, 28, 1e-8);
+  const auto bds_messages =
+      Parse(&parser, Frame(novatel::BDSEPHEMERIS, bds, false));
+  ASSERT_EQ(1u, bds_messages.size());
+  const auto &bds_orbit =
+      Message<GnssEphemeris>(bds_messages[0])->keppler_orbit();
+  EXPECT_DOUBLE_EQ(4.0, bds_orbit.accuracy_m());
+  EXPECT_DOUBLE_EQ(1e-8, bds_orbit.tgd2());
+  EXPECT_EQ(SAT_HEALTH_BAD, bds_orbit.health_status());
+  EXPECT_EQ(1u, bds_orbit.health());
+  Put(&bds, 28, std::numeric_limits<double>::quiet_NaN());
+  EXPECT_TRUE(Parse(&parser, Frame(novatel::BDSEPHEMERIS, bds, false)).empty());
+  Put(&bds, 28, 1e-8);
   Put(&bds, 8, std::numeric_limits<double>::infinity());
   EXPECT_TRUE(Parse(&parser, Frame(novatel::BDSEPHEMERIS, bds, false)).empty());
   Put(&bds, 8, 4294967296.0);
@@ -640,7 +699,7 @@ TEST(NovatelParserTest,
   Put<uint16_t>(&glo, 0, 40);
   Put<uint16_t>(&glo, 2, 5);
   Put<uint16_t>(&glo, 6, 2200);
-  Put<uint32_t>(&glo, 12, 10782); // GLONASS = GPS + 3 h - 18 leap seconds.
+  Put<uint32_t>(&glo, 12, 10782);  // GLONASS = GPS + 3 h - 18 leap seconds.
   struct Epoch {
     uint32_t milliseconds;
     uint32_t frame_glonass;
@@ -659,7 +718,7 @@ TEST(NovatelParserTest,
     EXPECT_NEAR(epoch.milliseconds * 0.001, orbit.toe(), 1e-9);
     EXPECT_DOUBLE_EQ(epoch.frame_gps, orbit.tk());
   }
-  Put<uint16_t>(&glo, 0, 37); // Invalid slot must not underflow the PRN.
+  Put<uint16_t>(&glo, 0, 37);  // Invalid slot must not underflow the PRN.
   EXPECT_TRUE(Parse(&parser, Frame(novatel::GLOEPHEMERIS, glo, false)).empty());
   Put<uint16_t>(&glo, 0, 40);
   Put(&glo, 28, std::numeric_limits<double>::infinity());
@@ -670,9 +729,9 @@ TEST(NovatelParserTest,
      RangeFeedsCompleteFrameAndPreservesCodeOnlyObservations) {
   std::string payload(4 + 44, '\0');
   Put<uint32_t>(&payload, 0, 1);
-  Put<uint16_t>(&payload, 4, 3); // GPS PRN
+  Put<uint16_t>(&payload, 4, 3);  // GPS PRN
   Put(&payload, 8, 21000000.0);
-  Put<float>(&payload, 36, 45.0f); // C/N0
+  Put<float>(&payload, 36, 45.0f);  // C/N0
   Put<float>(&payload, 40, 100.0f);
   // GPS L1 C/A: parity known, code locked, phase unlocked.
   Put<uint32_t>(&payload, 44, (1u << 11) | (1u << 12));
@@ -682,6 +741,9 @@ TEST(NovatelParserTest,
   const auto obs = Message<EpochObservation>(messages[0]);
   ASSERT_NE(nullptr, obs);
   EXPECT_EQ(2200u, obs->gnss_week());
+  EXPECT_EQ(1u, obs->input_signal_count());
+  EXPECT_EQ(0u, obs->omitted_signal_count());
+  EXPECT_EQ(0u, obs->health_flag());
   EXPECT_DOUBLE_EQ(100.0, obs->gnss_second_s());
   ASSERT_EQ(1, obs->sat_obs_size());
   ASSERT_EQ(1, obs->sat_obs(0).band_obs_size());
@@ -706,9 +768,248 @@ TEST(NovatelParserTest,
   ASSERT_EQ(1u, empty.size());
   EXPECT_EQ(0, Message<EpochObservation>(empty[0])->sat_obs_size());
   EXPECT_EQ(0u, Message<EpochObservation>(empty[0])->sat_obs_num());
-  EXPECT_EQ(3u, obs->sat_obs(0).sat_prn()); // Old snapshots stay immutable.
+  EXPECT_EQ(1u, Message<EpochObservation>(empty[0])->health_flag());
+  EXPECT_EQ(3u, obs->sat_obs(0).sat_prn());  // Old snapshots stay immutable.
   Put<uint32_t>(&payload, 0, UINT32_MAX);
   EXPECT_TRUE(Parse(&parser, Frame(novatel::RANGE, payload, false)).empty());
+}
+
+TEST(NovatelParserTest, CompressedRangeDecodesAndRejectsInvalidLengths) {
+  std::string payload(4 + 24, '\0');
+  Put<uint32_t>(&payload, 0, 1);
+  Put<uint32_t>(&payload, 4, (1u << 11) | (1u << 12));
+  Put<uint64_t>(&payload, 8, (uint64_t{2560000000} << 28) | 2560);
+  payload[21] = 3;  // GPS PRN
+  NovatelParser parser;
+  const auto messages =
+      Parse(&parser, Frame(novatel::RANGECMP, payload, false));
+  ASSERT_EQ(1u, messages.size());
+  const auto obs = Message<EpochObservation>(messages[0]);
+  ASSERT_NE(nullptr, obs);
+  ASSERT_EQ(1, obs->sat_obs_size());
+  EXPECT_EQ(3u, obs->sat_obs(0).sat_prn());
+  EXPECT_EQ(2200u, obs->gnss_week());
+  EXPECT_TRUE(
+      Parse(&parser, Frame(novatel::RANGECMP, payload, false, 100000, 2200, 20))
+          .empty());
+  payload.resize(4 + 2 * 24, '\0');
+  Put<uint32_t>(&payload, 0, 2);
+  Put<uint32_t>(&payload, 28, 7u << 16);  // Unsupported satellite system.
+  const auto partial = Parse(&parser, Frame(novatel::RANGECMP, payload, false));
+  ASSERT_EQ(1u, partial.size());
+  EXPECT_EQ(2u, Message<EpochObservation>(partial[0])->input_signal_count());
+  EXPECT_EQ(1u, Message<EpochObservation>(partial[0])->omitted_signal_count());
+  EXPECT_EQ(0u, Message<EpochObservation>(partial[0])->health_flag());
+  payload.resize(4 + 24);
+  Put<uint32_t>(&payload, 0, 2);
+  EXPECT_TRUE(Parse(&parser, Frame(novatel::RANGECMP, payload, false)).empty());
+  payload.pop_back();
+  EXPECT_TRUE(Parse(&parser, Frame(novatel::RANGECMP, payload, false)).empty());
+}
+
+TEST(NovatelParserTest, CgiConfigurationAndImuScale) {
+  config::Config config;
+  config.mutable_novatel_config()->set_receiver_model(
+      config::NovatelConfig::CGI230);
+  NovatelParser parser(config);
+  ASSERT_TRUE(parser.IsConfigValid());
+  std::string raw(40, '\0');
+  Put<uint32_t>(&raw, 0, 2200);
+  Put(&raw, 4, 100.0);
+  Put<int32_t>(&raw, 16, 65536);
+  const auto messages = Parse(&parser, Frame(novatel::RAWIMU, raw));
+  ASSERT_EQ(1u, messages.size());
+  EXPECT_DOUBLE_EQ(10.0, Message<Imu>(messages[0])->linear_acceleration().z());
+  EXPECT_NEAR(0.01, Message<Imu>(messages[0])->measurement_span(), 1e-8);
+  config.mutable_novatel_config()->set_rawimu_rate_hz(50);
+  NovatelParser invalid(config);
+  EXPECT_FALSE(invalid.IsConfigValid());
+  EXPECT_TRUE(Parse(&invalid, Frame(novatel::RAWIMU, raw)).empty());
+}
+
+TEST(NovatelParserTest, GpggaSurvivesFragmentationAndRejectsBadChecksum) {
+  const std::string gga =
+      "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n";
+  NovatelParser parser;
+  EXPECT_TRUE(Parse(&parser, gga.substr(0, 4)).empty());
+  EXPECT_TRUE(Parse(&parser, gga.substr(4, 17)).empty());
+  const auto messages = Parse(&parser, gga.substr(21));
+  ASSERT_EQ(1u, messages.size());
+  EXPECT_EQ(Parser::MessageType::GPGGA, messages[0].first);
+  const auto raw = std::get<Parser::RawDataPtr>(messages[0].second);
+  EXPECT_EQ(gga, std::string(raw->begin(), raw->end()));
+  std::string invalid = gga;
+  invalid[10] = '9';
+  EXPECT_TRUE(Parse(&parser, invalid).empty());
+  const auto pva = Parse(&parser, Frame(novatel::INSPVA, PvaPayload()));
+  ASSERT_EQ(1u, pva.size());
+  EXPECT_EQ(Parser::MessageType::INS, pva[0].first);
+}
+
+TEST(NovatelParserTest, SignalFiveUsesReceiverProtocol) {
+  std::string payload(4 + 24, '\0');
+  Put<uint32_t>(&payload, 0, 1);
+  Put<uint32_t>(&payload, 4, (5u << 21) | (1u << 10) | (1u << 11) | (1u << 12));
+  Put<uint64_t>(&payload, 8, (uint64_t{2560000000} << 28) | 2560);
+  payload[21] = 9;
+  for (const auto model :
+       {config::NovatelConfig::NOVATEL, config::NovatelConfig::CGI230,
+        config::NovatelConfig::OEM7}) {
+    config::Config config;
+    config.mutable_novatel_config()->set_receiver_model(model);
+    NovatelParser parser(config);
+    const auto messages =
+        Parse(&parser, Frame(novatel::RANGECMP, payload, false));
+    ASSERT_EQ(1u, messages.size());
+    const auto obs = Message<EpochObservation>(messages[0]);
+    ASSERT_EQ(1, obs->sat_obs_size());
+    ASSERT_EQ(1, obs->sat_obs(0).band_obs_size());
+    EXPECT_EQ(model == config::NovatelConfig::NOVATEL ? GPS_L1 : GPS_L2,
+              obs->sat_obs(0).band_obs(0).band_id());
+  }
+}
+
+TEST(NovatelParserTest, CgiGlonassHealthIsReceiverSpecific) {
+  std::string payload(sizeof(novatel::GLO_Ephemeris), '\0');
+  Put<uint16_t>(&payload, 0, 56);
+  Put<uint16_t>(&payload, 2, 10);
+  Put<uint16_t>(&payload, 6, 2200);
+  Put<uint32_t>(&payload, 8, 100123);
+  Put<uint32_t>(&payload, 24, 1);
+  config::Config config;
+  config.mutable_novatel_config()->set_receiver_model(
+      config::NovatelConfig::CGI230);
+  NovatelParser cgi(config);
+  auto messages = Parse(&cgi, Frame(novatel::GLOEPHEMERIS, payload, false));
+  ASSERT_EQ(1u, messages.size());
+  EXPECT_EQ(1u, Message<GnssEphemeris>(messages[0])->glonass_orbit().health());
+  EXPECT_EQ(1u,
+            Message<GnssEphemeris>(messages[0])->glonass_orbit().raw_health());
+  NovatelParser legacy;
+  messages = Parse(&legacy, Frame(novatel::GLOEPHEMERIS, payload, false));
+  ASSERT_EQ(1u, messages.size());
+  EXPECT_EQ(0u, Message<GnssEphemeris>(messages[0])->glonass_orbit().health());
+}
+
+TEST(NovatelParserTest, GalileoEphemerisPreservesClockAndHealth) {
+  novatel::GalEphemeris data{};
+  data.prn = 34;
+  data.inav_received = 1;
+  data.root_a = 5440.0;
+  data.inav_toc = 90;
+  data.inav_af0 = 0.125;
+  data.e1b_dvs = 1;
+  data.e5b_health = 2;
+  const std::string payload(reinterpret_cast<const char *>(&data),
+                            sizeof(data));
+  NovatelParser parser;
+  const auto messages =
+      Parse(&parser, Frame(novatel::GALEPHEMERIS, payload, false));
+  ASSERT_EQ(1u, messages.size());
+  ASSERT_EQ(Parser::MessageType::EPHEMERIDES, messages[0].first);
+  const auto &orbit = Message<GnssEphemeris>(messages[0])->keppler_orbit();
+  EXPECT_EQ(GAL_SYS, orbit.gnss_type());
+  EXPECT_EQ(257u, orbit.health());
+  EXPECT_EQ(SAT_HEALTH_BAD, orbit.health_status());
+  EXPECT_EQ(0u, orbit.navigation_message_source());
+  EXPECT_DOUBLE_EQ(0.125, orbit.af0());
+}
+
+TEST(NovatelParserTest, CgiTimeStatusAndInsStatusAreReceiverSpecific) {
+  config::Config config;
+  config.mutable_novatel_config()->set_receiver_model(
+      config::NovatelConfig::CGI230);
+  NovatelParser parser(config);
+  auto pva = PvaPayload();
+  for (uint32_t status = 0; status <= 10; ++status) {
+    Put(&pva, 84, status);
+    const auto messages = Parse(&parser, Frame(novatel::INSPVA, pva, false));
+    ASSERT_EQ(1u, messages.size());
+    EXPECT_EQ(status == 3                  ? Ins::GOOD
+              : status >= 1 && status <= 6 ? Ins::CONVERGING
+                                           : Ins::INVALID,
+              Message<Ins>(messages[0])->type());
+  }
+  EXPECT_TRUE(
+      Parse(&parser, Frame(novatel::INSPVA, pva, false, 100000, 2200, 20))
+          .empty());
+}
+
+TEST(NovatelParserTest, Oem7RejectsUntrustedHeaderTime) {
+  config::Config config;
+  config.mutable_novatel_config()->set_receiver_model(
+      config::NovatelConfig::OEM7);
+  NovatelParser parser(config);
+  EXPECT_TRUE(Parse(&parser, Frame(novatel::INSPVA, PvaPayload(), false, 100000,
+                                   2200, 20))
+                  .empty());
+  EXPECT_EQ(1u, Parse(&parser, Frame(novatel::INSPVA, PvaPayload(), false,
+                                     100000, 2200, 160))
+                    .size());
+}
+
+TEST(NovatelParserTest, CgiSignalMasksAndExtendedInsRemainDistinct) {
+  config::Config config;
+  config.mutable_novatel_config()->set_receiver_model(
+      config::NovatelConfig::CGI230);
+  NovatelParser parser(config);
+  std::string pos(sizeof(novatel::BestPos), '\0');
+  Put<uint32_t>(&pos, 4, 50);
+  Put<uint32_t>(&pos, 36, 61);
+  pos[64] = 20;
+  pos[65] = 12;
+  pos[66] = 15;
+  pos[71] = 75;
+  const auto positions =
+      Parse(&parser, Frame(novatel::BESTGNSSPOS, pos, false));
+  ASSERT_EQ(2u, positions.size());
+  const auto best = Message<GnssBestPose>(positions[0]);
+  ASSERT_NE(nullptr, best);
+  EXPECT_TRUE(best->satellite_counts_valid());
+  EXPECT_TRUE(Message<Gnss>(positions[1])->satellite_counts_valid());
+  EXPECT_EQ(15u, Message<Gnss>(positions[1])->num_sats_primary());
+  EXPECT_FALSE(best->has_gps_glonass_used_mask());
+  EXPECT_EQ(75u, best->receiver_signal_mask());
+  std::string pvax(sizeof(novatel::InsPvaX), '\0');
+  Put<double>(&pvax, 24, 100.0);
+  Put<float>(&pvax, 32, -20.0f);
+  Put<float>(&pvax, 84, 0.1f);
+  Put<float>(&pvax, 88, 0.2f);
+  Put<float>(&pvax, 116, 3.0f);
+  const auto statuses = Parse(&parser, Frame(novatel::INSPVAX, pvax, false));
+  ASSERT_EQ(1u, statuses.size());
+  const auto status = Message<InsStat>(statuses[0]);
+  ASSERT_NE(nullptr, status);
+  EXPECT_DOUBLE_EQ(80.0, status->position().height());
+  EXPECT_FLOAT_EQ(0.2f, status->position_std_dev().x());
+  EXPECT_NEAR(3.0 * M_PI / 180.0, status->attitude_std_dev().z(), 1e-8);
+}
+
+TEST(NovatelParserTest, SatelliteCountChecksUseComparableFields) {
+  NovatelParser parser;
+  std::string pos(sizeof(novatel::BestPos), '\0');
+  Put<uint32_t>(&pos, 4, 50);
+  Put<uint32_t>(&pos, 36, 61);
+  pos[64] = 20;
+  pos[65] = 12;
+  pos[66] = 3;
+  pos[67] = 11;
+  auto result = Parse(&parser, Frame(novatel::BESTGNSSPOS, pos, false));
+  ASSERT_EQ(2u, result.size());
+  EXPECT_TRUE(Message<GnssBestPose>(result[0])->satellite_counts_valid());
+  pos[67] = 13;
+  result = Parse(&parser, Frame(novatel::BESTGNSSPOS, pos, false));
+  ASSERT_EQ(2u, result.size());
+  EXPECT_FALSE(Message<GnssBestPose>(result[0])->satellite_counts_valid());
+  pos[67] = 0;
+  pos[65] = 21;
+  result = Parse(&parser, Frame(novatel::BESTGNSSPOS, pos, false));
+  ASSERT_EQ(2u, result.size());
+  EXPECT_FALSE(Message<Gnss>(result[1])->satellite_counts_valid());
+  pos[65] = 0;
+  result = Parse(&parser, Frame(novatel::BESTGNSSPOS, pos, false));
+  ASSERT_EQ(2u, result.size());
+  EXPECT_FALSE(Message<Gnss>(result[1])->satellite_counts_valid());
 }
 
 TEST(NovatelParserTest, CovarianceIsEpochBoundAndAttitudeCrossTermsChangeSign) {
@@ -743,7 +1044,7 @@ TEST(NovatelParserTest, CovarianceIsEpochBoundAndAttitudeCrossTermsChangeSign) {
       Parse(&parser, Frame(novatel::INSPVAS, PvaPayload(102.0)));
   ASSERT_EQ(1u, negative.size());
   EXPECT_EQ(0, Message<Ins>(negative[0])->position_covariance_size());
-  Put(&cov, 12, 1e100); // finite double, but not representable in float proto
+  Put(&cov, 12, 1e100);  // finite double, but not representable in float proto
   EXPECT_TRUE(Parse(&parser, Frame(novatel::INSCOVS, cov)).empty());
   const auto overflow =
       Parse(&parser, Frame(novatel::INSPVAS, PvaPayload(102.0)));
@@ -809,12 +1110,13 @@ TEST(NovatelParserTest, RealCaptureMatchesRecordedRatesAndPhysicalScale) {
   EXPECT_EQ(796u, counts[Parser::MessageType::INS]);
   EXPECT_EQ(796u, counts[Parser::MessageType::CORRECTED_IMU]);
   EXPECT_EQ(80u, counts[Parser::MessageType::BEST_GNSS_POS]);
-  EXPECT_EQ(160u, counts[Parser::MessageType::GNSS]);
+  EXPECT_EQ(80u, counts[Parser::MessageType::GNSS]);
+  EXPECT_EQ(80u, counts[Parser::MessageType::GNSS_VELOCITY]);
   EXPECT_NEAR(9.80665, acceleration_sum / counts[Parser::MessageType::IMU],
               0.01);
 }
 
-} // namespace
-} // namespace gnss
-} // namespace drivers
-} // namespace apollo
+}  // namespace
+}  // namespace gnss
+}  // namespace drivers
+}  // namespace apollo

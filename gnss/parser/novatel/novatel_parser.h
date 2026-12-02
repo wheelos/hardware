@@ -24,7 +24,7 @@
 #include <variant>
 #include <vector>
 
-#include "third_party/rtklib/rtklib.h"
+#include "rtklib.h"
 // rtklib.h define lock, conflicts with the standard library, so this macro
 // needs to be removed
 #undef lock
@@ -62,19 +62,22 @@ namespace gnss {
 //   INSCOV(S) 264/320        -> cache only: attached to same-epoch PVA if the
 //                              covariance arrived first; never replays PVA.
 //   HEADING 971              -> HEADING (heading), dual-antenna baseline.
-//   RANGE 43                 -> OBSERVATION (rtk_obs), GPS/BDS/GLO bands
+//   RANGE 43 / RANGECMP 140  -> OBSERVATION (rtk_obs), GPS/BDS/GLO bands
 //                              supported by the RTKLIB adapter.
 //   GPS/BDS/GLO ephemerides  -> *EPHEMERIDES (rtk_eph), broadcast orbit data.
 //                              GLO reference/frame times normalized to GPS,
 //                              matching the RTCM3 producer.
-// Other logs, including modern CORRIMUS, MARK1PVA and GPGGA, are not decoded.
-// BESTVEL snapshots remain internal: no standalone velocity topic is emitted;
-// odometry velocity comes from PVA. gnss_status follows position logs only.
+// ASCII GPGGA is passed through for NTRIP. Modern CORRIMUS and MARK1PVA
+// are not decoded.
+// BESTVEL snapshots are emitted separately from position; odometry velocity
+// comes from PVA. gnss_status follows position logs only.
 // ins_status is emitted on a state change or the next PVA after >1 s of wall
 // time, not by a fixed-rate timer. These two status headers use host time;
 // payload-timed IMU/PVA/corrected-IMU headers use GPS-to-Unix event time.
-// Header-timed messages are still decoded when header time is unavailable;
-// their measurement_time is omitted and publishers retain host receive time.
+// Header-timed position, velocity, heading and INSPVAX logs can still be
+// decoded without a valid header time, with measurement_time omitted. CGI230
+// and OEM7 IMU/PVA logs require a valid header time; RANGE/RANGECMP require a
+// valid long-header time for every receiver model.
 //
 // Rates are controlled by receiver LOG commands, not this parser. Raw counts
 // are converted with the model's native rate, except SCHA634_D03 which uses
@@ -86,14 +89,14 @@ namespace gnss {
 // raw/corrected IMU epochs are rejected; recreate the parser after a
 // receiver/replay time reset.
 //
-// measurement_time is GPS-epoch seconds, from the payload where available
-// (header time otherwise). It is not host receive time or Unix time. Raw output
-// is FLU specific force [m/s^2, including gravity] and angular rate [rad/s];
-// measurement_span is one native sample even after a gap. imu_orientation is
-// a discrete enclosure-to-FLU mapping, not arbitrary mounting calibration.
-// Corrected-IMU correction semantics depend on the receiver; DataParser
-// converts its internal FLU vectors back to legacy RFU for corrected_imu.
-// Do not substitute it for raw specific force in a LIO frontend.
+// measurement_time is Unix UTC seconds converted from GPS time, using the
+// payload where available (header time otherwise), not host receive time. Raw
+// output is FLU specific force [m/s^2, including gravity] and angular rate
+// [rad/s]; measurement_span is one native sample even after a gap.
+// imu_orientation is a discrete enclosure-to-FLU mapping, not arbitrary
+// mounting calibration. Corrected-IMU correction semantics depend on the
+// receiver; DataParser converts its internal FLU vectors back to legacy RFU for
+// corrected_imu. Do not substitute it for raw specific force in a LIO frontend.
 //
 // PVA is LLH (ellipsoid height), ENU velocity and (roll,-pitch,90-azimuth)
 // radians. Odometry retains the legacy RFU-to-ENU quaternion. Consumers must
@@ -109,6 +112,7 @@ public:
   explicit NovatelParser(const config::Config &config);
   ~NovatelParser() override;
 
+  bool IsConfigValid() const { return config_valid_; }
   bool ProcessHeader() override;
   std::optional<std::vector<Parser::ParsedMessage>> ProcessPayload() override;
 
@@ -155,6 +159,8 @@ private:
   bool HandleGpsEph(const novatel::GPS_Ephemeris *gps_emph);
 
   bool HandleGloEph(const novatel::GLO_Ephemeris *glo_emph);
+  bool HandleGalEph(const novatel::GalEphemeris *eph, uint16_t gps_week,
+                    uint32_t gps_millisecs);
 
   void SetObservationTime(bool header_time_valid);
 
@@ -170,6 +176,7 @@ private:
   // Store total message length and header length determined in ProcessHeader
   size_t total_length_ = 0;
   size_t header_length_ = 0;
+  bool ascii_gpgga_ = false;
 
   // IMU configuration and state
   config::ImuType imu_type_ = config::ImuType::ADIS16488;
@@ -178,6 +185,9 @@ private:
   double corrimu_rate_hz_ = 0.0;
   double rawimu_rate_hz_ = 0.0;
   int imu_frame_mapping_ = 5;
+  config::NovatelConfig::ReceiverModel receiver_model_ =
+      config::NovatelConfig::NOVATEL;
+  bool config_valid_ = true;
   // Reject duplicate/backward IMU epochs. Recreate the parser on a time reset.
   double imu_measurement_time_previous_ = -1.0;
   double corrimu_time_previous_ = -1.0;

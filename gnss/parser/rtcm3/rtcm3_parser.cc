@@ -16,7 +16,9 @@
 
 #include "modules/drivers/gnss/parser/rtcm3/rtcm3_parser.h"
 
+#include <memory>
 #include <utility>
+#include <vector>
 
 #include "cyber/common/log.h"
 #include "modules/drivers/gnss/util/util.h"
@@ -30,18 +32,21 @@ Rtcm3Parser::Rtcm3Parser(const config::Config &config)
 
 Rtcm3Parser::Rtcm3Parser(bool is_base_station)
     : Parser(), is_base_station_(is_base_station), init_flag_(false) {
-  if (1 != init_rtcm(&rtcm_)) {
-    init_flag_ = true;
+  init_flag_ = init_rtcm(&rtcm_) == 1;
+  if (!init_flag_) {
+    AERROR << "Cannot allocate RTCM decoder state";
   }
 
   ephemeris_.Clear();
   observation_.Clear();
 }
 
+Rtcm3Parser::~Rtcm3Parser() { free_rtcm(&rtcm_); }
+
 bool Rtcm3Parser::SetStationPosition() {
   auto iter = station_location_.find(rtcm_.staid);
   if (iter == station_location_.end()) {
-    AWARN << "Station " << rtcm_.staid << " has no location info.";
+    AWARN_EVERY(1000) << "Station " << rtcm_.staid << " has no location info.";
     return false;
   }
 
@@ -53,7 +58,10 @@ bool Rtcm3Parser::SetStationPosition() {
 
 void Rtcm3Parser::FillKepplerOrbit(
     const eph_t &eph, apollo::drivers::gnss::KepplerOrbit *keppler_orbit) {
-  keppler_orbit->set_week_num(eph.week);
+  int week = 0;
+  keppler_orbit->set_toe(time2gpst(eph.toe, &week));
+  keppler_orbit->set_week_num(week);
+  keppler_orbit->set_gnss_time_type(GPS_TIME);
 
   keppler_orbit->set_af0(eph.f0);
   keppler_orbit->set_af1(eph.f1);
@@ -66,8 +74,7 @@ void Rtcm3Parser::FillKepplerOrbit(
 
   keppler_orbit->set_roota(std::sqrt(eph.A));
 
-  keppler_orbit->set_toe(eph.toes);
-  keppler_orbit->set_toc(eph.tocs);
+  keppler_orbit->set_toc(time2gpst(eph.toc, nullptr));
 
   keppler_orbit->set_cic(eph.cic);
   keppler_orbit->set_crc(eph.crc);
@@ -85,8 +92,9 @@ void Rtcm3Parser::FillKepplerOrbit(
   // keppler_orbit->set_codesonL2channel(eph.);
   keppler_orbit->set_l2pdataflag(eph.flag);
   keppler_orbit->set_accuracy(eph.sva);
-  keppler_orbit->set_health(eph.svh);
+  FillBroadcastHealth(eph.svh, keppler_orbit);
   keppler_orbit->set_tgd(eph.tgd[0]);
+  keppler_orbit->set_tgd2(eph.tgd[1]);
   keppler_orbit->set_iodc(eph.iodc);
 
   int prn = 0;
@@ -108,7 +116,8 @@ void Rtcm3Parser::FillGlonassOrbit(const geph_t &eph,
   orbit->set_accelerate_y(eph.acc[1]);
   orbit->set_accelerate_z(eph.acc[2]);
 
-  orbit->set_health(eph.svh);
+  orbit->set_raw_health(eph.svh);
+  orbit->set_health(eph.svh == 0 ? 0 : 1);
   orbit->set_clock_offset(-eph.taun);
   orbit->set_clock_drift(eph.gamn);
   orbit->set_infor_age(eph.age);
@@ -144,6 +153,9 @@ void Rtcm3Parser::SetObservationTime() {
 
 std::vector<Parser::ParsedMessage> Rtcm3Parser::ParseAllMessages() {
   std::vector<Parser::ParsedMessage> parsed_messages;
+  if (!init_flag_) {
+    return parsed_messages;
+  }
 
   while (auto byte_opt = buffer_.Poll()) {
     uint8_t byte = *byte_opt;
@@ -156,10 +168,10 @@ std::vector<Parser::ParsedMessage> Rtcm3Parser::ParseAllMessages() {
         break;  // Continue while loop
 
       case 1:  // Observation data ready (e.g., RTCM 1074-1078, 1084-1088, etc.)
-        AINFO << "input_rtcm3 status 1: Observation data ready. Msg type: "
-              << rtcm_.msgtype;
+        ADEBUG << "input_rtcm3 status 1: Observation data ready. Msg type: "
+               << rtcm_.msgtype;
         // Process the ready observation data from rtcm_ structure
-        if (ProcessObservation(&observation_)) {  // Use adapted helper
+        if (ProcessObservation()) {
           // Create ParsedMessage by copying from the internal member
           auto msg_ptr =
               std::make_unique<apollo::drivers::gnss::EpochObservation>();
@@ -171,9 +183,9 @@ std::vector<Parser::ParsedMessage> Rtcm3Parser::ParseAllMessages() {
 
       case 2:  // Ephemeris data ready (e.g., RTCM 1019, 1020, 1042, 1045, 1046,
                // etc.)
-        AINFO << "input_rtcm3 status 2: Ephemeris data ready. Msg type: "
-              << rtcm_.msgtype;
-        if (ProcessEphemerides(&ephemeris_)) {
+        ADEBUG << "input_rtcm3 status 2: Ephemeris data ready. Msg type: "
+               << rtcm_.msgtype;
+        if (ProcessEphemerides()) {
           auto msg_ptr =
               std::make_unique<apollo::drivers::gnss::GnssEphemeris>();
           msg_ptr->CopyFrom(ephemeris_);
@@ -248,8 +260,7 @@ std::vector<Parser::ParsedMessage> Rtcm3Parser::ParseAllMessages() {
   return parsed_messages;
 }
 
-bool Rtcm3Parser::ProcessObservation(
-    apollo::drivers::gnss::EpochObservation *observation_msg) {
+bool Rtcm3Parser::ProcessObservation() {
   if (rtcm_.obs.n == 0) {
     AWARN << "Obs is zero.";
   }
@@ -265,76 +276,23 @@ bool Rtcm3Parser::ProcessObservation(
   // set time
   SetObservationTime();
 
-  // set satellite obs
-  observation_.set_sat_obs_num(rtcm_.obs.n);
-  observation_.set_health_flag(rtcm_.stah);
-
-  for (int i = 0; i < rtcm_.obs.n; ++i) {
-    int prn = 0;
-    int sys = 0;
-
-    sys = satsys(rtcm_.obs.data[i].sat, &prn);
-
-    apollo::drivers::gnss::GnssType gnss_type;
-
-    // transform sys to local sys type
-    if (!gnss_sys_type(sys, &gnss_type)) {
-      return false;
-    }
-
-    auto sat_obs = observation_.add_sat_obs();  // create obj
-    sat_obs->set_sat_prn(prn);
-    sat_obs->set_sat_sys(gnss_type);
-
-    int j = 0;
-
-    for (j = 0; j < NFREQ + NEXOBS; ++j) {
-      if (is_zero(rtcm_.obs.data[i].L[j])) {
-        break;
-      }
-
-      apollo::drivers::gnss::GnssBandID baud_id;
-      if (!gnss_baud_id(gnss_type, j, &baud_id)) {
-        break;
-      }
-
-      auto band_obs = sat_obs->add_band_obs();
-      if (rtcm_.obs.data[i].code[i] == CODE_L1C) {
-        band_obs->set_pseudo_type(
-            apollo::drivers::gnss::PseudoType::CORSE_CODE);
-      } else if (rtcm_.obs.data[i].code[i] == CODE_L1P) {
-        band_obs->set_pseudo_type(
-            apollo::drivers::gnss::PseudoType::PRECISION_CODE);
-      } else {
-        // AINFO << "Message type " << rtcm_.message_type;
-      }
-
-      band_obs->set_band_id(baud_id);
-      band_obs->set_pseudo_range(rtcm_.obs.data[i].P[j]);
-      band_obs->set_carrier_phase(rtcm_.obs.data[i].L[j]);
-      band_obs->set_loss_lock_index(rtcm_.obs.data[i].SNR[j]);
-      band_obs->set_doppler(rtcm_.obs.data[i].D[j]);
-      band_obs->set_snr(rtcm_.obs.data[i].SNR[j]);
-    }
-    sat_obs->set_band_obs_num(j);
-  }
-
+  observation_.set_health_flag(0);
+  observation_.set_input_signal_count(rtcm_.observation_input_signals);
+  observation_.set_omitted_signal_count(rtcm_.observation_omitted_signals);
+  FillObservation(rtcm_.obs, &observation_);
   return true;
 }
 
-bool Rtcm3Parser::ProcessEphemerides(
-    apollo::drivers::gnss::GnssEphemeris *ephemeris_msg) {
+bool Rtcm3Parser::ProcessEphemerides() {
   apollo::drivers::gnss::GnssType gnss_type;
 
-  if (!gnss_sys(rtcm_.message_type, &gnss_type)) {
-    AINFO << "Failed get gnss type from message type " << rtcm_.message_type;
+  const int message_type = getbitu(rtcm_.buff, 24, 12);
+  if (!gnss_sys(message_type, &gnss_type)) {
+    AINFO << "Failed get gnss type from message type " << message_type;
     return false;
   }
 
-  apollo::drivers::gnss::GnssTimeType time_type;
-  gnss_time_type(gnss_type, &time_type);
-
-  AINFO << "Gnss sys " << static_cast<int>(gnss_type) << "ephemeris info.";
+  ADEBUG << "Gnss sys " << static_cast<int>(gnss_type) << " ephemeris info.";
 
   ephemeris_.Clear();
   ephemeris_.set_gnss_type(gnss_type);
@@ -342,13 +300,22 @@ bool Rtcm3Parser::ProcessEphemerides(
   if (gnss_type == apollo::drivers::gnss::GnssType::GLO_SYS) {
     auto obit = ephemeris_.mutable_glonass_orbit();
     obit->set_gnss_type(gnss_type);
-    obit->set_gnss_time_type(time_type);
-    FillGlonassOrbit(rtcm_.nav.geph[rtcm_.ephsat - 1], obit);
+    int prn = 0;
+    if (satsys(rtcm_.ephsat, &prn) != SYS_GLO || prn < MINPRNGLO ||
+        prn > MAXPRNGLO) {
+      return false;
+    }
+    FillGlonassOrbit(rtcm_.nav.geph[prn - 1], obit);
   } else {
     auto obit = ephemeris_.mutable_keppler_orbit();
     obit->set_gnss_type(gnss_type);
-    obit->set_gnss_time_type(time_type);
-    FillKepplerOrbit(rtcm_.nav.eph[rtcm_.ephsat - 1], obit);
+    if (rtcm_.ephsat < 1 || rtcm_.ephsat > MAXSAT || rtcm_.ephset < 0 ||
+        rtcm_.ephset > 1) {
+      return false;
+    }
+    obit->set_navigation_message_source(rtcm_.ephset);
+    FillKepplerOrbit(rtcm_.nav.eph[rtcm_.ephsat - 1 + MAXSAT * rtcm_.ephset],
+                     obit);
   }
 
   return true;

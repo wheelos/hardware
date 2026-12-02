@@ -65,6 +65,8 @@ class Parser {
     BEST_GNSS_POS,
     HEADING,
     CORRECTED_IMU,
+    GNSS_VELOCITY,
+    GNSS_DIAGNOSTIC,
   };
 
   // A general pointer to a protobuf message. Used for parsed results.

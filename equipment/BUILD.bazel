@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -211,14 +211,9 @@ alias(
     actual = ":libequipment_component.so",
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "equipment",
-)
-
 runtime_module(
     name = "equipment",
     components = [":libequipment_component.so"],
-    resources = [":runtime_resources"],
+    confs = glob(["conf/*.txt"]),
+    dags = glob(["dag/*.dag"]),
 )

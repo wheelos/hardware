@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 
@@ -69,16 +69,12 @@ filegroup(
     ]),
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "audio",
-)
-
 runtime_module(
     name = "audio",
     components = [":libmicrophone_component.so"],
-    resources = [":runtime_resources"],
+    confs = glob(["conf/*.txt"]),
+    dags = glob(["dag/*.dag"]),
+    launches = glob(["launch/*.launch"]),
 )
 
 cc_library(

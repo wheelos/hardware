@@ -1,5 +1,5 @@
 module_config {
-  module_library: "lib/components/equipment/libequipment_component.so"
+  module_library: "libequipment_component.so"
   components {
     class_name: "apollo::drivers::equipment::EquipmentComponent"
     config {

@@ -89,12 +89,9 @@ It has no
 dependency on transform, any functional hardware module, or the product.
 Camera-only consumers therefore do not resolve `wheelos_transform`.
 
-Product runtime assembly uses Core's `runtime_product`, `runtime_module`, and
-`runtime_resources` rules to validate and materialize `bin/`, `lib/`, `conf/`,
-`dag/`, and `launch/` layouts with software-root-relative references. No
-module-local installer rule or parallel installation provider is maintained;
-product-level delivery (`runtime_package_files`, `pkg_tar`, `pkg_install`)
-consumes the unified Core runtime tree. Legacy `:package_files` mappings remain
+Product runtime assembly uses Core's `runtime_product` and `runtime_module`
+rules to materialize `bin/`, `lib/`, `conf/`, `dag/`, `launch/`, and `assets/`.
+Product archives use `runtime_archive` and `pkg_tar`. Legacy `:package_files` mappings remain
 at module roots only where Apollo-Lite root packaging still aggregates them.
 C++ lint is an explicit command/review operation, not a Bazel build target;
 consumers retain their own lint configuration.

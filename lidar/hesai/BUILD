@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -37,6 +37,7 @@ cc_library(
         "//hesai/proto:hesai_cc_proto",
         "//hesai/proto:hesai_config_cc_proto",
         "@core//cyber",
+        "@core//cyber/common:resource_manager",
         "@hesai-lidar-sdk//:hesai_sdk_lib",
         "@wheelos_msgs//wheelos_msgs/sensor_msgs:pointcloud_cc_proto",
     ],
@@ -54,14 +55,32 @@ filegroup(
     ]),
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "hesai",
+filegroup(
+    name = "runtime_confs",
+    srcs = glob(["conf/*.txt"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_dags",
+    srcs = glob(["dag/*.dag"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_launches",
+    srcs = glob(["launch/*.launch"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_assets",
+    srcs = glob(["correction/*/*.dat", "correction/*/*.csv", "params/*.yaml"], allow_empty = True),
 )
 
 runtime_module(
     name = "hesai",
+    module_name = "lidar",
     components = [":libhesai_component.so"],
-    resources = [":runtime_resources"],
+    confs = glob(["conf/*.txt", "conf/*.conf"], allow_empty = True),
+    dags = glob(["dag/*.dag"], allow_empty = True),
+    launches = glob(["launch/*.launch"], allow_empty = True),
+    assets = glob(["correction/*/*.dat", "correction/*/*.csv", "params/*.yaml"], allow_empty = True),
 )

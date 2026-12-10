@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 
@@ -86,14 +86,36 @@ pkg_filegroup(
 
 filegroup(
     name = "profile_runtime_data",
-    srcs = glob(
-        [
-            "conf/**",
-            "dag/*.dag",
-            "launch/*.launch",
-        ],
-        exclude = ["conf/canbus_conf.pb.txt"],
-    ),
+    srcs = glob([
+        "conf/**",
+        "dag/*.dag",
+        "launch/*.launch",
+    ]),
+)
+
+filegroup(
+    name = "default_config",
+    srcs = ["conf/canbus_conf.pb.txt"],
+)
+
+filegroup(
+    name = "flag_config",
+    srcs = ["conf/canbus.conf"],
+)
+
+filegroup(
+    name = "profile_confs",
+    srcs = glob(["conf/**"], exclude = ["conf/canbus_conf.pb.txt"]),
+)
+
+filegroup(
+    name = "profile_dags",
+    srcs = glob(["dag/*.dag"]),
+)
+
+filegroup(
+    name = "profile_launches",
+    srcs = glob(["launch/*.launch"]),
 )
 
 filegroup(
@@ -105,16 +127,12 @@ filegroup(
     ]),
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "vehicle",
-)
-
 runtime_module(
     name = "vehicle",
     components = [":libcanbus_component.so"],
-    resources = [":runtime_resources"],
+    confs = glob(["conf/**"]),
+    dags = glob(["dag/*.dag"]),
+    launches = glob(["launch/*.launch"]),
 )
 
 filegroup(

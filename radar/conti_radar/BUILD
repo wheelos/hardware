@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 
@@ -83,14 +83,26 @@ cc_binary(
     deps = [":conti_radar_canbus_lib"],
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "conti_radar",
+filegroup(
+    name = "runtime_confs",
+    srcs = glob(["conf/*.txt", "conf/*.conf"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_dags",
+    srcs = glob(["dag/*.dag"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_launches",
+    srcs = glob(["launch/*.launch"], allow_empty = True),
 )
 
 runtime_module(
     name = "conti_radar",
+    module_name = "radar",
     components = [":libconti_radar.so"],
-    resources = [":runtime_resources"],
+    files = {f: "conf/radar/conti_radar/" + f.split("/")[-1] for f in glob(["conf/*.txt", "conf/*.conf"], allow_empty = True)} |
+            {f: "dag/radar/conti_radar/" + f.split("/")[-1] for f in glob(["dag/*.dag"], allow_empty = True)} |
+            {f: "launch/radar/conti_radar/" + f.split("/")[-1] for f in glob(["launch/*.launch"], allow_empty = True)},
 )

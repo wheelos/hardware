@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -13,16 +13,34 @@ filegroup(
     ]),
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "lslidar",
+filegroup(
+    name = "runtime_confs",
+    srcs = glob(["conf/*.txt"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_dags",
+    srcs = glob(["dag/*.dag"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_launches",
+    srcs = glob(["launch/*.launch"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_assets",
+    srcs = glob(["correction/*/*.dat", "correction/*/*.csv", "params/*.yaml"], allow_empty = True),
 )
 
 runtime_module(
     name = "lslidar",
+    module_name = "lidar",
     components = [":liblslidar_component.so"],
-    resources = [":runtime_resources"],
+    confs = glob(["conf/*.txt", "conf/*.conf"], allow_empty = True),
+    dags = glob(["dag/*.dag"], allow_empty = True),
+    launches = glob(["launch/*.launch"], allow_empty = True),
+    assets = glob(["correction/*/*.dat", "correction/*/*.csv", "params/*.yaml"], allow_empty = True),
 )
 
 cc_binary(

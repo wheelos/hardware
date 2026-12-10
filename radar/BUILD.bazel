@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_test")
 
 package(default_visibility = ["//visibility:public"])
@@ -40,23 +40,6 @@ alias(
     actual = "//yg_radar:libyg_radar_component.so",
 )
 
-[
-    runtime_resources(
-        name = brand + "_runtime_resources",
-        files = ["//" + brand + ":runtime_data"],
-        module_name = "radar",
-        namespace = "radar/" + brand,
-    )
-    for brand in [
-        "conti_radar",
-        "nano_radar",
-        "racobit_radar",
-        "udas_ultrasonic_radar",
-        "ultrasonic_radar",
-        "yg_radar",
-    ]
-]
-
 runtime_module(
     name = "radar",
     components = [
@@ -67,14 +50,18 @@ runtime_module(
         "//ultrasonic_radar:libultrasonic_radar_canbus_component.so",
         "//yg_radar:libyg_radar_component.so",
     ],
-    resources = [
-        ":conti_radar_runtime_resources",
-        ":nano_radar_runtime_resources",
-        ":racobit_radar_runtime_resources",
-        ":udas_ultrasonic_radar_runtime_resources",
-        ":ultrasonic_radar_runtime_resources",
-        ":yg_radar_runtime_resources",
-    ],
+    files = {
+        "//" + brand + ":runtime_" + category: directory + "/radar/" + brand + "/"
+        for brand in [
+            "conti_radar",
+            "nano_radar",
+            "racobit_radar",
+            "udas_ultrasonic_radar",
+            "ultrasonic_radar",
+            "yg_radar",
+        ]
+        for category, directory in [("confs", "conf"), ("dags", "dag"), ("launches", "launch")]
+    },
 )
 
 cc_test(

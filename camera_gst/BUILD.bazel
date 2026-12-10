@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 
@@ -144,15 +144,11 @@ alias(
     actual = ":camera_gst_frame_extractor",
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "camera_gst",
-)
-
 runtime_module(
     name = "camera_gst",
     components = [":libcamera_gst_component.so"],
-    resources = [":runtime_resources"],
+    confs = glob(["conf/**/*.txt"]),
+    dags = glob(["dag/**/*.dag"]),
+    launches = glob(["launch/**/*.launch"]),
     target_compatible_with = ["@hardware.build//tools/platform:jetson_orin"],
 )

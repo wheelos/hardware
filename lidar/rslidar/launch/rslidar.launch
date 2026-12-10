@@ -1,7 +1,7 @@
 <cyber>
     <module>
         <name>rslidar</name>
-        <dag_conf>dag/hardware/lidar/rslidar.dag</dag_conf>
+        <dag_conf>dag/lidar/rslidar.dag</dag_conf>
         <process_name>rslidar</process_name>
     </module>
 </cyber>

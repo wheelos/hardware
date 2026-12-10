@@ -1,10 +1,10 @@
 module_config {
-    module_library : "lib/components/hardware/libmicrophone_component.so"
+    module_library : "libmicrophone_component.so"
     components {
         class_name : "MicrophoneComponent"
         config {
             name : "respeaker"
-            config_file_path : "conf/hardware/audio/respeaker.pb.txt"
+            config_file_path : "conf/audio/respeaker.pb.txt"
         }
     }
 }

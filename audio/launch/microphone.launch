@@ -1,7 +1,7 @@
 <cyber>
     <module>
         <name>microphone</name>
-        <dag_conf>dag/hardware/audio/microphone.dag</dag_conf>
+        <dag_conf>dag/audio/microphone.dag</dag_conf>
         <process_name>respeaker</process_name>
     </module>
 </cyber>

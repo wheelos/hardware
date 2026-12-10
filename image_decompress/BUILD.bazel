@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 
@@ -94,14 +94,10 @@ alias(
     actual = ":libimage_decompress.so",
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "image_decompress",
-)
-
 runtime_module(
     name = "image_decompress",
     components = [":libimage_decompress.so"],
-    resources = [":runtime_resources"],
+    confs = glob(["conf/*.txt"]),
+    dags = glob(["dag/*.dag"]),
+    launches = glob(["launch/*.launch"]),
 )

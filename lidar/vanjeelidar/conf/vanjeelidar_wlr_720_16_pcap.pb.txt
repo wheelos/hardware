@@ -34,8 +34,8 @@ driver_param {
     send_packet_enable: true
     recv_packet_enable: true
     imu_enable: -1
-    angle_path_ver: "/apollo/modules/drivers/lidar/vanjeelidar/params/Vanjee_720_16_VA.csv"
-    angle_path_hor: "/apollo/modules/drivers/lidar/vanjeelidar/params/Vanjee_720_HA.csv"
-    imu_param_path: "/apollo/modules/drivers/lidar/vanjeelidar/params/vanjee_720_imu_param.csv"
+    angle_path_ver: "assets/lidar/Vanjee_720_16_VA.csv"
+    angle_path_hor: "assets/lidar/Vanjee_720_HA.csv"
+    imu_param_path: "assets/lidar/vanjee_720_imu_param.csv"
   }
 }

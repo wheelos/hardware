@@ -26,6 +26,7 @@
 #include <vanjee_driver/msg/lidar_parameter_interface_msg.hpp>
 #include <vanjee_driver/utility/buffer.hpp>
 
+#include "cyber/common/resource_manager.h"
 #include "modules/drivers/lidar/vanjeelidar/src/measurement_conversion.h"
 
 namespace apollo {
@@ -110,12 +111,25 @@ bool VanjeelidarComponent::Init() {
   decoder_param.publish_mode =
       conf_.driver_param().decoder_param().publish_mode();
   decoder_param.rpm = conf_.driver_param().decoder_param().rpm();
-  decoder_param.angle_path_ver =
-      conf_.driver_param().decoder_param().angle_path_ver();
-  decoder_param.angle_path_hor =
-      conf_.driver_param().decoder_param().angle_path_hor();
-  decoder_param.imu_param_path =
-      conf_.driver_param().decoder_param().imu_param_path();
+  const auto resolve_optional = [](const std::string& path, std::string* out) {
+    if (path.empty()) {
+      return true;
+    }
+    if (!cyber::common::ResourceManager::ResolveConfigPath(path, out)) {
+      AERROR << "Cannot resolve VanJee calibration file: " << path;
+      return false;
+    }
+    return true;
+  };
+  const auto& decoder_config = conf_.driver_param().decoder_param();
+  if (!resolve_optional(decoder_config.angle_path_ver(),
+                        &decoder_param.angle_path_ver) ||
+      !resolve_optional(decoder_config.angle_path_hor(),
+                        &decoder_param.angle_path_hor) ||
+      !resolve_optional(decoder_config.imu_param_path(),
+                        &decoder_param.imu_param_path)) {
+    return false;
+  }
   decoder_param.query_via_external_interface_enable =
       conf_.driver_param()
           .decoder_param()

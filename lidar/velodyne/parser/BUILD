@@ -52,6 +52,7 @@ cc_library(
         "@boost.array",
         "@com_github_jbeder_yaml_cpp//:yaml-cpp",
         "@core//cyber",
+        "@core//cyber/common:resource_manager",
         "@eigen",
         "@wheelos_msgs//wheelos_msgs/sensor_msgs:pointcloud_cc_proto",
     ],

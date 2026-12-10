@@ -15,6 +15,7 @@
  *****************************************************************************/
 
 #include "cyber/cyber.h"
+#include "cyber/common/resource_manager.h"
 
 #include "modules/drivers/lidar/velodyne/parser/util.h"
 #include "modules/drivers/lidar/velodyne/parser/velodyne_parser.h"
@@ -91,7 +92,14 @@ void VelodyneParser::init_angle_params(double view_direction,
 /** Set up for on-line operation. */
 void VelodyneParser::setup() {
   if (!config_.calibration_online()) {
-    calibration_.read(config_.calibration_file());
+    std::string calibration_path;
+    if (!cyber::common::ResourceManager::ResolveConfigPath(
+            config_.calibration_file(), &calibration_path)) {
+      AFATAL << "Unable to resolve calibration file: "
+             << config_.calibration_file();
+      return;
+    }
+    calibration_.read(calibration_path);
 
     if (!calibration_.initialized_) {
       AFATAL << "Unable to open calibration file: "

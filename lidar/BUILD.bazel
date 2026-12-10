@@ -1,7 +1,8 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@hardware.build//tools/hardware:defs.bzl", "enabled")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
+load(":runtime_inputs.bzl", "selected_inputs")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -111,22 +112,6 @@ _LIDAR_BRAND_COMPONENTS = {
     ],
 }
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "lidar",
-)
-
-[
-    runtime_resources(
-        name = brand + "_runtime_resources",
-        files = ["//" + brand + ":runtime_data"],
-        module_name = "lidar",
-        namespace = "lidar/" + brand,
-    )
-    for brand in _LIDAR_BRAND_COMPONENTS
-]
-
 runtime_module(
     name = "lidar",
     components = [":liblidar_driver_component.so"] +
@@ -137,14 +122,10 @@ runtime_module(
                  enabled("with_lidar_seyond", _LIDAR_BRAND_COMPONENTS["seyond"]) +
                  enabled("with_lidar_vanjeelidar", _LIDAR_BRAND_COMPONENTS["vanjeelidar"]) +
                  enabled("with_lidar_velodyne", _LIDAR_BRAND_COMPONENTS["velodyne"]),
-    resources = [":runtime_resources"] +
-                enabled("with_lidar_hesai", [":hesai_runtime_resources"]) +
-                enabled("with_lidar_livox", [":livox_runtime_resources"]) +
-                enabled("with_lidar_lslidar", [":lslidar_runtime_resources"]) +
-                enabled("with_lidar_rslidar", [":rslidar_runtime_resources"]) +
-                enabled("with_lidar_seyond", [":seyond_runtime_resources"]) +
-                enabled("with_lidar_vanjeelidar", [":vanjeelidar_runtime_resources"]) +
-                enabled("with_lidar_velodyne", [":velodyne_runtime_resources"]),
+    confs = glob(["conf/*.txt"]) + selected_inputs("confs"),
+    dags = glob(["dag/*.dag"]) + selected_inputs("dags"),
+    launches = glob(["launch/*.launch"]) + selected_inputs("launches"),
+    assets = selected_inputs("assets"),
 )
 
 cc_library(

@@ -1,12 +1,12 @@
 # Define all coms in DAG streaming.
 module_config {
-    module_library : "lib/components/hardware/libgnss_component.so"
+    module_library : "libgnss_component.so"
 
     components {
       class_name : "GnssDriverComponent"
       config {
         name : "gnss"
-        config_file_path : "conf/hardware/gnss/gnss_conf.pb.txt"
+        config_file_path : "conf/gnss/gnss_conf.pb.txt"
       }
     }
 }

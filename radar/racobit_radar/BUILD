@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -70,14 +70,26 @@ cc_binary(
     deps = [":racobit_radar_canbus_lib"],
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "racobit_radar",
+filegroup(
+    name = "runtime_confs",
+    srcs = glob(["conf/*.txt", "conf/*.conf"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_dags",
+    srcs = glob(["dag/*.dag"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_launches",
+    srcs = glob(["launch/*.launch"], allow_empty = True),
 )
 
 runtime_module(
     name = "racobit_radar",
+    module_name = "radar",
     components = [":libracobit_radar_canbus_component.so"],
-    resources = [":runtime_resources"],
+    files = {f: "conf/radar/racobit_radar/" + f.split("/")[-1] for f in glob(["conf/*.txt", "conf/*.conf"], allow_empty = True)} |
+            {f: "dag/radar/racobit_radar/" + f.split("/")[-1] for f in glob(["dag/*.dag"], allow_empty = True)} |
+            {f: "launch/radar/racobit_radar/" + f.split("/")[-1] for f in glob(["launch/*.launch"], allow_empty = True)},
 )

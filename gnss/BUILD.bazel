@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 
@@ -76,9 +76,30 @@ filegroup(
 filegroup(
     name = "profile_runtime_data",
     srcs = glob([
+        "conf/*.txt",
         "dag/*.dag",
         "launch/*.launch",
     ]),
+)
+
+filegroup(
+    name = "profile_confs",
+    srcs = glob(["conf/*.txt"], exclude = ["conf/gnss_conf.pb.txt"]),
+)
+
+filegroup(
+    name = "default_config",
+    srcs = ["conf/gnss_conf.pb.txt"],
+)
+
+filegroup(
+    name = "profile_dags",
+    srcs = glob(["dag/*.dag"]),
+)
+
+filegroup(
+    name = "profile_launches",
+    srcs = glob(["launch/*.launch"]),
 )
 
 filegroup(
@@ -90,14 +111,10 @@ filegroup(
     ]),
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "gnss",
-)
-
 runtime_module(
     name = "gnss",
     components = [":libgnss_component.so"],
-    resources = [":runtime_resources"],
+    confs = glob(["conf/*.txt"]),
+    dags = glob(["dag/*.dag"]),
+    launches = glob(["launch/*.launch"]),
 )

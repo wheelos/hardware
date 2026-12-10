@@ -17,6 +17,7 @@
 
 #include "boost/format.hpp"
 
+#include "cyber/common/resource_manager.h"
 #include "modules/drivers/lidar/common/util.h"
 
 namespace apollo {
@@ -39,8 +40,18 @@ bool HesaiComponent::Init() {
   DriverParam param;
   param.input_param.source_type = static_cast<SourceType>(conf_.source_type());
   param.input_param.pcap_path = conf_.pcap_path();
-  param.input_param.correction_file_path = conf_.correction_file_path();
-  param.input_param.firetimes_path = conf_.firetimes_path();
+  if (!conf_.correction_file_path().empty() &&
+      !cyber::common::ResourceManager::ResolveConfigPath(
+          conf_.correction_file_path(), &param.input_param.correction_file_path)) {
+    AERROR << "Cannot resolve correction file: " << conf_.correction_file_path();
+    return false;
+  }
+  if (!conf_.firetimes_path().empty() &&
+      !cyber::common::ResourceManager::ResolveConfigPath(
+          conf_.firetimes_path(), &param.input_param.firetimes_path)) {
+    AERROR << "Cannot resolve firetimes file: " << conf_.firetimes_path();
+    return false;
+  }
   param.input_param.device_ip_address = conf_.device_ip();
   param.input_param.host_ip_address = conf_.host_ip();
   param.input_param.ptc_port = conf_.ptc_port();

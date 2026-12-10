@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -12,16 +12,28 @@ filegroup(
     ]),
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "nano_radar",
+filegroup(
+    name = "runtime_confs",
+    srcs = glob(["conf/*.txt", "conf/*.conf"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_dags",
+    srcs = glob(["dag/*.dag"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_launches",
+    srcs = glob(["launch/*.launch"], allow_empty = True),
 )
 
 runtime_module(
     name = "nano_radar",
+    module_name = "radar",
     components = [":libnano_radar.so"],
-    resources = [":runtime_resources"],
+    files = {f: "conf/radar/nano_radar/" + f.split("/")[-1] for f in glob(["conf/*.txt", "conf/*.conf"], allow_empty = True)} |
+            {f: "dag/radar/nano_radar/" + f.split("/")[-1] for f in glob(["dag/*.dag"], allow_empty = True)} |
+            {f: "launch/radar/nano_radar/" + f.split("/")[-1] for f in glob(["launch/*.launch"], allow_empty = True)},
 )
 
 cc_library(

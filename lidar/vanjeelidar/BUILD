@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 
 package(default_visibility = ["//visibility:public"])
@@ -11,19 +11,38 @@ filegroup(
         "conf/*.txt",
         "dag/*.dag",
         "launch/*.launch",
+        "params/*.csv",
     ]),
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "vanjeelidar",
+filegroup(
+    name = "runtime_confs",
+    srcs = glob(["conf/*.txt"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_dags",
+    srcs = glob(["dag/*.dag"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_launches",
+    srcs = glob(["launch/*.launch"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_assets",
+    srcs = glob(["params/*.csv"]),
 )
 
 runtime_module(
     name = "vanjeelidar",
+    module_name = "lidar",
     components = [":libvanjeelidar_component.so"],
-    resources = [":runtime_resources"],
+    confs = glob(["conf/*.txt", "conf/*.conf"], allow_empty = True),
+    dags = glob(["dag/*.dag"], allow_empty = True),
+    launches = glob(["launch/*.launch"], allow_empty = True),
+    assets = [":runtime_assets"],
 )
 
 cc_binary(
@@ -74,6 +93,7 @@ cc_library(
         "//common:lidar_common",
         "//vanjeelidar/proto:vanjeelidar_cc_proto",
         "//vanjeelidar/proto:vanjeelidar_config_cc_proto",
+        "@core//cyber/common:resource_manager",
         "@vanjee-lidar-sdk//:vanjee_driver",
         "@wheelos_msgs//wheelos_msgs/sensor_msgs:pointcloud_cc_proto",
     ],

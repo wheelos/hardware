@@ -43,7 +43,7 @@ bazel_dep(name = "hardware.vehicle", version = "0.1.0")
    - `@hardware.radar//:conti` (or `:nano`, `:yg`, etc.)
 3. **Unified Core Runtime Assembly** (`runtime_product` / `runtime_module`):
    ```starlark
-   load("@core//runtime:product.bzl", "runtime_product")
+   load("@core//runtime:runtime.bzl", "runtime_product")
 
    runtime_product(
        name = "my_robot_runtime",
@@ -52,7 +52,6 @@ bazel_dep(name = "hardware.vehicle", version = "0.1.0")
            "@hardware.lidar//hesai",
            "@hardware.radar//conti_radar",
        ],
-       default_dag = "dag/equipment/equipment.dag",
    )
    ```
    - Per-brand targets like `@hardware.lidar//hesai` and
@@ -61,6 +60,11 @@ bazel_dep(name = "hardware.vehicle", version = "0.1.0")
    - Aggregate targets (`@hardware.lidar//:lidar`, `@hardware.vehicle//:component`)
      honor `@hardware.build//tools/hardware:*` flags when profile-based pruning
      is desired.
+   - LiDAR brand contributions share the `lidar` namespace; radar brand
+     contributions share `radar`. Do not add two same-namespace contributions
+     to one product: select the corresponding aggregate target instead.
+   - GNSS uses PROJ. Include `@wheelos_common//modules/common/util:proj`
+     explicitly in products using GNSS; it supplies `assets/proj/`.
 
 ## 3. Local Unreleased Development (`--override_module`)
 

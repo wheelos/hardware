@@ -33,7 +33,8 @@ cc_library(
 
 - **Component library & shared object**: `lib<name>_component.so` + alias
   `name = "component"`.
-- **Unified Core runtime**: `runtime_resources` + `runtime_module(name = "<mod>", ...)`.
+- **Unified Core runtime**: `runtime_module(name = "<mod>", ...)` with explicit
+  `confs`, `dags`, `launches`, `assets`, or `files`.
 - **Driver-specific SDKs**: Keep third-party wrappers inside `<mod>/third_party/`
   or declare them only in `<mod>/MODULE.bazel`.
 

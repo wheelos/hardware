@@ -33,6 +33,7 @@ cc_library(
         "//lslidar/proto:lslidar_cc_proto",
         "@com_github_jbeder_yaml_cpp//:yaml-cpp",
         "@core//cyber",
+        "@core//cyber/common:resource_manager",
         "@wheelos_msgs//wheelos_msgs/sensor_msgs:pointcloud_cc_proto",
     ],
 )

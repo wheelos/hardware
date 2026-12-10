@@ -1,11 +1,11 @@
 module_config {
-    module_library : "lib/components/hardware/libcanbus_component.so"
+    module_library : "libcanbus_component.so"
     timer_components {
         class_name : "CanbusComponent"
         config {
             name: "canbus"
-            config_file_path:  "conf/hardware/vehicle/canbus_conf.pb.txt"
-            flag_file_path:  "conf/hardware/vehicle/canbus.conf"
+            config_file_path:  "conf/vehicle/canbus_conf.pb.txt"
+            flag_file_path:  "conf/vehicle/canbus.conf"
             interval: 10
         }
     }

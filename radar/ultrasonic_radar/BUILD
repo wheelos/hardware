@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -92,14 +92,26 @@ cc_binary(
     deps = [":ultrasonic_radar_canbus_component_lib"],
 )
 
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "ultrasonic_radar",
+filegroup(
+    name = "runtime_confs",
+    srcs = glob(["conf/*.txt", "conf/*.conf"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_dags",
+    srcs = glob(["dag/*.dag"], allow_empty = True),
+)
+
+filegroup(
+    name = "runtime_launches",
+    srcs = glob(["launch/*.launch"], allow_empty = True),
 )
 
 runtime_module(
     name = "ultrasonic_radar",
+    module_name = "radar",
     components = [":libultrasonic_radar_canbus_component.so"],
-    resources = [":runtime_resources"],
+    files = {f: "conf/radar/ultrasonic_radar/" + f.split("/")[-1] for f in glob(["conf/*.txt", "conf/*.conf"], allow_empty = True)} |
+            {f: "dag/radar/ultrasonic_radar/" + f.split("/")[-1] for f in glob(["dag/*.dag"], allow_empty = True)} |
+            {f: "launch/radar/ultrasonic_radar/" + f.split("/")[-1] for f in glob(["launch/*.launch"], allow_empty = True)},
 )

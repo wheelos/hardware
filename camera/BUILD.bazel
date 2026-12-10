@@ -1,4 +1,4 @@
-load("@core//runtime:runtime.bzl", "runtime_module", "runtime_resources")
+load("@core//runtime:runtime.bzl", "runtime_module")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_filegroup", "pkg_files", "strip_prefix")
 
@@ -35,20 +35,16 @@ filegroup(
     srcs = glob([
         "conf/*.txt",
         "dag/*.dag",
-        "launch/camera.launch",
+        "launch/*.launch",
     ]),
-)
-
-runtime_resources(
-    name = "runtime_resources",
-    files = [":runtime_data"],
-    module_name = "camera",
 )
 
 runtime_module(
     name = "camera",
     components = [":libcamera_component.so"],
-    resources = [":runtime_resources"],
+    confs = glob(["conf/*.txt"]),
+    dags = glob(["dag/*.dag"]),
+    launches = glob(["launch/*.launch"]),
 )
 
 pkg_files(

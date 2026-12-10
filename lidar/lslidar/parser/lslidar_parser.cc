@@ -16,6 +16,8 @@
 
 #include "modules/drivers/lidar/lslidar/parser/lslidar_parser.h"
 
+#include "cyber/common/resource_manager.h"
+
 namespace apollo {
 namespace drivers {
 namespace lslidar {
@@ -53,7 +55,14 @@ bool LslidarParser::is_scan_valid(int rotation, float range) {
 /** Set up for on-line operation. */
 void LslidarParser::setup() {
   if (config_.calibration()) {
-    calibration_.read(config_.calibration_file());
+    std::string calibration_path;
+    if (!cyber::common::ResourceManager::ResolveConfigPath(
+            config_.calibration_file(), &calibration_path)) {
+      AFATAL << "Unable to resolve calibration file: "
+             << config_.calibration_file();
+      return;
+    }
+    calibration_.read(calibration_path);
 
     if (!calibration_.initialized_) {
       AFATAL << "Unable to open calibration file: "

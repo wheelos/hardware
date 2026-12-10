@@ -15,8 +15,7 @@ Bzlmod Monorepo** aligned with `wheelos_core` and `apollo-lite`.
    Bazel `include_prefix`/`strip_include_prefix` and `import_prefix` preserve
    existing `#include` and `.proto` import paths.
 3. **Core-owned runtime assembly**: Runtime-capable modules export `//:<mod>`
-   using `@core//runtime:runtime.bzl` (`runtime_module` and
-   `runtime_resources`), enabling downstream products to assemble relocatable
+   using `@core//runtime:runtime.bzl` (`runtime_module`), enabling downstream products to assemble relocatable
    bundles via `runtime_product`.
 4. **Owned third-party driver SDKs**: Hardware-only SDKs live inside the
    owning module (`camera_gst/third_party/gstreamer`, `gnss/third_party/rtklib`,

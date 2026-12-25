@@ -55,6 +55,7 @@ OVERRIDES=(
   "--override_module=hardware.hal=${HARDWARE_ROOT}/hal"
   "--override_module=hardware.camera=${HARDWARE_ROOT}/camera"
   "--override_module=hardware.equipment=${HARDWARE_ROOT}/equipment"
+  "--repo_env=FFMPEG_PREFIX=/usr"
   "--repo_env=APOLLO_SYSROOT_DIR=/opt/apollo/sysroot"
 )
 

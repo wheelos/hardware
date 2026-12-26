@@ -292,7 +292,8 @@ std::string CameraGstPipelineBuilder::BuildCompositorDescription() const {
              << ",width=(int)" << output_width_ << ",height=(int)"
              << output_height_ << ",framerate=(fraction)"
              << BuildFramerate(config_.fps())
-             << " ! tee name=" << kStitchedTeeName << ' ';
+             << " ! tee name=" << kStitchedTeeName
+             << " allow-not-linked=true ";
 
   return compositor.str();
 }
@@ -309,9 +310,14 @@ std::string CameraGstPipelineBuilder::BuildSourceDescription(
   const std::string tee_name = direct_single_source_stream
                                    ? std::string(kStitchedTeeName)
                                    : SourceTeeName(source_index);
+  const std::string convert_element = VideoConvertElement();
+  const std::string convert_spec =
+      (convert_element == "nvvidconv" && gpu_frame_enabled_)
+          ? "nvvidconv output-buffers=8"
+          : convert_element;
   std::ostringstream branch;
   branch << source_head << " ! queue leaky=downstream max-size-buffers=1 ! "
-         << VideoConvertElement()
+         << convert_spec
          << " ! video/x-raw(memory:NVMM),format=(string)" << kGpuPixelFormat
          << ",width=(int)" << source_config.width() << ",height=(int)"
          << source_config.height() << " ! videorate drop-only=true ! "

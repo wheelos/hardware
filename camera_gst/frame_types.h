@@ -50,7 +50,12 @@ struct GpuFrame {
   std::string source_name;
   uint32_t width = 0;
   uint32_t height = 0;
+  // Legacy field populated from GStreamer PTS when valid (pipeline-relative
+  // running time). Prefer capture_realtime_ns / capture_monotonic_ns for
+  // cross-camera alignment and end-to-end latency.
   double measurement_time = 0.0;
+  uint64_t capture_realtime_ns = 0;
+  uint64_t capture_monotonic_ns = 0;
   std::string format;
   std::string memory_type = "NVMM";
   std::shared_ptr<GpuFrameHandle> handle;

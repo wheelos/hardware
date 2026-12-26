@@ -16,8 +16,14 @@
 
 #pragma once
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
+#include <thread>
 
 #include "modules/drivers/camera_gst/proto/config.pb.h"
 
@@ -38,17 +44,31 @@ class CameraGstDriver {
   bool Init(const config::Config& config, GpuFrameCallback gpu_frame_callback);
 
   bool StartStreaming();
+  bool StartStreamingWithLease(uint32_t lease_ttl_ms);
   bool StopStreaming();
   bool streaming_active() const;
+  uint64_t remaining_lease_ms() const;
 
   int output_width() const;
   int output_height() const;
   StreamStats stats() const;
 
  private:
+  void StartWatchdogLocked();
+  void StopWatchdog();
+  void WatchdogLoop();
+
   config::Config config_;
   std::unique_ptr<CameraGstStreamer> streamer_;
   bool stream_enabled_ = false;
+  mutable std::mutex lease_mutex_;
+  std::mutex stream_op_mutex_;
+  std::condition_variable lease_cv_;
+  bool has_lease_deadline_ = false;
+  uint64_t lease_generation_ = 0;
+  std::chrono::steady_clock::time_point lease_deadline_{};
+  bool watchdog_stop_ = false;
+  std::thread watchdog_thread_;
 };
 
 }  // namespace camera_gst

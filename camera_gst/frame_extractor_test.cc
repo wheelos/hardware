@@ -62,6 +62,8 @@ TEST(FrameExtractorTest, PreservesNvmmFrameMetadataAndBackingBufferLifetime) {
   EXPECT_DOUBLE_EQ(frame.measurement_time, 0.125);
   ASSERT_NE(frame.handle, nullptr);
   EXPECT_EQ(frame.handle->pts, 125 * GST_MSECOND);
+  EXPECT_GT(frame.capture_realtime_ns, 0U);
+  EXPECT_GT(frame.capture_monotonic_ns, 0U);
 }
 
 TEST(FrameExtractorTest, RejectsSystemMemorySample) {

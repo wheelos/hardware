@@ -104,9 +104,14 @@ void CameraGstComponent::HandleStreamControl(
   }
 
   const bool success =
-      request->enable() ? driver_->StartStreaming() : driver_->StopStreaming();
+      request->enable()
+          ? (request->has_lease_ttl_ms()
+                 ? driver_->StartStreamingWithLease(request->lease_ttl_ms())
+                 : driver_->StartStreaming())
+          : driver_->StopStreaming();
   response->set_success(success);
   response->set_streaming(driver_->streaming_active());
+  response->set_remaining_lease_ms(driver_->remaining_lease_ms());
   response->set_message(
       success ? (request->enable() ? "stream enabled" : "stream disabled")
               : (request->enable() ? "failed to enable stream"

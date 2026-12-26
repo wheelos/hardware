@@ -32,6 +32,7 @@ CameraGstDriver::CameraGstDriver(std::unique_ptr<CameraGstStreamer> streamer)
 }
 
 CameraGstDriver::~CameraGstDriver() {
+  StopWatchdog();
   if (streamer_ != nullptr) {
     streamer_->Stop();
   }
@@ -39,6 +40,7 @@ CameraGstDriver::~CameraGstDriver() {
 
 bool CameraGstDriver::Init(const config::Config& config,
                            GpuFrameCallback gpu_frame_callback) {
+  StopWatchdog();
   config_ = config;
   if (config_.sources_size() == 0) {
     AERROR << "camera_gst requires at least one source.";
@@ -50,25 +52,56 @@ bool CameraGstDriver::Init(const config::Config& config,
     AERROR << "camera_gst failed to start the GPU capture graph.";
     return false;
   }
+  if (stream_enabled_ && config_.stream().auto_start() &&
+      config_.stream().default_lease_ttl_ms() > 0) {
+    std::lock_guard<std::mutex> lock(lease_mutex_);
+    has_lease_deadline_ = true;
+    lease_deadline_ = std::chrono::steady_clock::now() +
+                      std::chrono::milliseconds(
+                          config_.stream().default_lease_ttl_ms());
+    StartWatchdogLocked();
+  }
 
   return true;
 }
 
 bool CameraGstDriver::StartStreaming() {
+  return StartStreamingWithLease(config_.stream().default_lease_ttl_ms());
+}
+
+bool CameraGstDriver::StartStreamingWithLease(uint32_t lease_ttl_ms) {
+  std::lock_guard<std::mutex> op_lock(stream_op_mutex_);
   if (!stream_enabled_ || streamer_ == nullptr) {
     return false;
   }
-  if (streamer_->streaming_active()) {
-    return true;
-  }
-  if (!streamer_->StartStreaming()) {
+  if (!streamer_->streaming_active() && !streamer_->StartStreaming()) {
     AERROR << "Failed to start camera_gst stream branch.";
     return false;
   }
+  {
+    std::lock_guard<std::mutex> lock(lease_mutex_);
+    ++lease_generation_;
+    if (lease_ttl_ms > 0) {
+      has_lease_deadline_ = true;
+      lease_deadline_ = std::chrono::steady_clock::now() +
+                        std::chrono::milliseconds(lease_ttl_ms);
+      StartWatchdogLocked();
+    } else {
+      has_lease_deadline_ = false;
+    }
+  }
+  lease_cv_.notify_all();
   return true;
 }
 
 bool CameraGstDriver::StopStreaming() {
+  std::lock_guard<std::mutex> op_lock(stream_op_mutex_);
+  {
+    std::lock_guard<std::mutex> lock(lease_mutex_);
+    ++lease_generation_;
+    has_lease_deadline_ = false;
+  }
+  lease_cv_.notify_all();
   if (streamer_ == nullptr || !streamer_->streaming_active()) {
     return true;
   }
@@ -77,6 +110,81 @@ bool CameraGstDriver::StopStreaming() {
     return false;
   }
   return true;
+}
+
+uint64_t CameraGstDriver::remaining_lease_ms() const {
+  std::lock_guard<std::mutex> lock(lease_mutex_);
+  if (!has_lease_deadline_) {
+    return 0;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  if (now >= lease_deadline_) {
+    return 0;
+  }
+  return static_cast<uint64_t>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(lease_deadline_ -
+                                                            now)
+          .count());
+}
+
+void CameraGstDriver::StartWatchdogLocked() {
+  if (watchdog_thread_.joinable()) {
+    return;
+  }
+  watchdog_stop_ = false;
+  watchdog_thread_ = std::thread(&CameraGstDriver::WatchdogLoop, this);
+}
+
+void CameraGstDriver::StopWatchdog() {
+  {
+    std::lock_guard<std::mutex> lock(lease_mutex_);
+    watchdog_stop_ = true;
+    ++lease_generation_;
+    has_lease_deadline_ = false;
+  }
+  lease_cv_.notify_all();
+  if (watchdog_thread_.joinable()) {
+    watchdog_thread_.join();
+  }
+}
+
+void CameraGstDriver::WatchdogLoop() {
+  while (true) {
+    uint64_t expired_generation = 0;
+    {
+      std::unique_lock<std::mutex> lock(lease_mutex_);
+      if (watchdog_stop_) {
+        return;
+      }
+      if (!has_lease_deadline_) {
+        lease_cv_.wait(lock, [this]() {
+          return watchdog_stop_ || has_lease_deadline_;
+        });
+        continue;
+      }
+      const auto now = std::chrono::steady_clock::now();
+      if (now >= lease_deadline_) {
+        expired_generation = lease_generation_;
+        has_lease_deadline_ = false;
+      } else {
+        lease_cv_.wait_until(lock, lease_deadline_);
+        continue;
+      }
+    }
+    std::lock_guard<std::mutex> op_lock(stream_op_mutex_);
+    {
+      std::lock_guard<std::mutex> lock(lease_mutex_);
+      // Re-verify generation after acquiring stream_op_mutex_ so a concurrent
+      // renewal, sticky switch, or shutdown is never overridden.
+      if (watchdog_stop_ || lease_generation_ != expired_generation) {
+        continue;
+      }
+    }
+    if (streamer_ != nullptr && streamer_->streaming_active()) {
+      AINFO << "camera_gst stream lease expired; auto-stopping stream.";
+      streamer_->StopStreaming();
+    }
+  }
 }
 
 bool CameraGstDriver::streaming_active() const {

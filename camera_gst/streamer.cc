@@ -35,6 +35,28 @@ namespace {
 constexpr const char* kStitchedTeeName = "stitched_tee";
 constexpr GstClockTime kBusPollInterval = 100 * GST_MSECOND;
 constexpr auto kRecoveryDelay = std::chrono::milliseconds(250);
+constexpr auto kMaxRecoveryDelay = std::chrono::milliseconds(5000);
+constexpr uint32_t kMaxConsecutiveRestarts = 8;
+
+struct DetachBlockState {
+  std::mutex mutex;
+  std::condition_variable cv;
+  bool blocked = false;
+};
+
+GstPadProbeReturn StreamDetachBlockCallback(GstPad*, GstPadProbeInfo*,
+                                            gpointer user_data) {
+  auto* holder = static_cast<std::shared_ptr<DetachBlockState>*>(user_data);
+  if (holder != nullptr && *holder != nullptr) {
+    auto* state = holder->get();
+    {
+      std::lock_guard<std::mutex> lock(state->mutex);
+      state->blocked = true;
+    }
+    state->cv.notify_all();
+  }
+  return GST_PAD_PROBE_OK;
+}
 
 GstPad* RequestPadCompat(GstElement* element, const char* name_template) {
 #if GST_CHECK_VERSION(1, 20, 0)
@@ -75,6 +97,7 @@ bool CameraGstStreamer::Start(const config::Config& config,
   pipeline_warning_count_ = 0;
   pipeline_error_count_ = 0;
   pipeline_restart_count_ = 0;
+  consecutive_recovery_failures_ = 0;
   state_ = RunState::kStarting;
 
   if (!ValidateConfigLocked()) {
@@ -108,6 +131,7 @@ void CameraGstStreamer::Stop() {
     }
     stop_requested_ = true;
   }
+  recovery_cv_.notify_all();
   if (bus_thread_.joinable()) {
     bus_thread_.join();
   }
@@ -188,7 +212,10 @@ bool CameraGstStreamer::ValidateConfigLocked() {
         std::make_unique<SourceRuntimeState>(source_config.name()));
   }
 
-  const bool stitched_consumer_enabled = stream_enabled_;
+  const bool direct_single_source_stream =
+      stream_enabled_ && config_.sources_size() == 1;
+  const bool stitched_consumer_enabled =
+      stream_enabled_ && !direct_single_source_stream;
   if (stitched_consumer_enabled) {
     if (config_.layout_slots_size() == 0) {
       AERROR << "camera_gst requires layout slots when stitched publish or "
@@ -236,6 +263,7 @@ bool CameraGstStreamer::ValidateConfigLocked() {
 
   for (const auto& source_config : config_.sources()) {
     const bool stitch_selected =
+        direct_single_source_stream ||
         FindLayoutSlotLocked(source_config.name()) != nullptr;
     const bool gpu_publish_enabled =
         config_.publish_gpu_channel() && static_cast<bool>(gpu_frame_callback_);
@@ -350,7 +378,13 @@ bool CameraGstStreamer::BuildPipelineLocked() {
     return false;
   }
 
-  gst_element_get_state(pipeline_, nullptr, nullptr, GST_SECOND);
+  const GstStateChangeReturn wait_ret =
+      gst_element_get_state(pipeline_, nullptr, nullptr, 3 * GST_SECOND);
+  if (wait_ret == GST_STATE_CHANGE_FAILURE) {
+    AERROR << "camera_gst capture graph failed to reach PLAYING.";
+    ReleasePipelineLocked();
+    return false;
+  }
   return true;
 }
 
@@ -378,14 +412,10 @@ bool CameraGstStreamer::RebuildPipelineLocked(const std::string& reason) {
   return true;
 }
 
-bool CameraGstStreamer::StartStreamBranchLocked() {
-  if (stream_attached_) {
+bool CameraGstStreamer::EnsureStreamBranchBinLocked() {
+  if (stream_branch_bin_ != nullptr) {
     return true;
   }
-  if (!stream_enabled_ || stitched_tee_ == nullptr) {
-    return false;
-  }
-
   const std::string description = StreamBranchDescriptionLocked();
   if (description.empty()) {
     AERROR << "camera_gst stream branch description is empty.";
@@ -404,19 +434,49 @@ bool CameraGstStreamer::StartStreamBranchLocked() {
     AERROR << "camera_gst failed to parse stream branch: " << message;
     return false;
   }
+  // Retain an owning reference so the same udpsink/NVENC bin can be safely
+  // reused across StopStreaming/StartStreaming toggles. On JetPack R36.4.3 /
+  // GStreamer 1.20, recreating udpsink bins leaks 1 eventfd per toggle.
+  gst_object_ref_sink(branch_bin);
+  stream_branch_bin_ = branch_bin;
+  stream_bin_in_pipeline_ = false;
+  return true;
+}
 
-  GstPad* branch_sink_pad = gst_element_get_static_pad(branch_bin, "sink");
-  if (branch_sink_pad == nullptr) {
-    AERROR << "camera_gst stream branch has no sink pad.";
-    gst_object_unref(branch_bin);
+bool CameraGstStreamer::StartStreamBranchLocked() {
+  if (stream_attached_) {
+    return true;
+  }
+  if (!stream_enabled_ || stitched_tee_ == nullptr) {
     return false;
   }
 
-  gst_bin_add(GST_BIN(pipeline_), branch_bin);
-  if (!gst_element_sync_state_with_parent(branch_bin)) {
+  if (!EnsureStreamBranchBinLocked()) {
+    return false;
+  }
+
+  GstPad* branch_sink_pad = gst_element_get_static_pad(stream_branch_bin_, "sink");
+  if (branch_sink_pad == nullptr) {
+    AERROR << "camera_gst stream branch has no sink pad.";
+    return false;
+  }
+
+  if (!stream_bin_in_pipeline_) {
+    if (!gst_bin_add(GST_BIN(pipeline_), stream_branch_bin_)) {
+      AERROR << "camera_gst failed to add stream branch bin to pipeline.";
+      gst_object_unref(branch_sink_pad);
+      return false;
+    }
+    stream_bin_in_pipeline_ = true;
+  }
+
+  if (!gst_element_sync_state_with_parent(stream_branch_bin_)) {
     AERROR << "camera_gst failed to sync stream branch with the graph.";
     gst_object_unref(branch_sink_pad);
-    gst_bin_remove(GST_BIN(pipeline_), branch_bin);
+    gst_element_set_state(stream_branch_bin_, GST_STATE_NULL);
+    gst_element_get_state(stream_branch_bin_, nullptr, nullptr, GST_SECOND);
+    gst_bin_remove(GST_BIN(pipeline_), stream_branch_bin_);
+    stream_bin_in_pipeline_ = false;
     return false;
   }
 
@@ -428,14 +488,15 @@ bool CameraGstStreamer::StartStreamBranchLocked() {
       gst_object_unref(tee_pad);
     }
     gst_object_unref(branch_sink_pad);
-    gst_element_set_state(branch_bin, GST_STATE_NULL);
-    gst_bin_remove(GST_BIN(pipeline_), branch_bin);
+    gst_element_set_state(stream_branch_bin_, GST_STATE_NULL);
+    gst_element_get_state(stream_branch_bin_, nullptr, nullptr, GST_SECOND);
+    gst_bin_remove(GST_BIN(pipeline_), stream_branch_bin_);
+    stream_bin_in_pipeline_ = false;
     AERROR << "camera_gst failed to connect the stitched tee to the stream "
            << "branch.";
     return false;
   }
 
-  stream_branch_bin_ = branch_bin;
   stream_tee_pad_ = tee_pad;
   stream_sink_pad_ = branch_sink_pad;
   stream_attached_ = true;
@@ -453,13 +514,35 @@ void CameraGstStreamer::StopStreamBranchDirectLocked() {
   GstElement* branch_bin = stream_branch_bin_;
   GstPad* tee_pad = stream_tee_pad_;
   GstPad* sink_pad = stream_sink_pad_;
-  stream_branch_bin_ = nullptr;
   stream_tee_pad_ = nullptr;
   stream_sink_pad_ = nullptr;
   stream_attached_ = false;
 
+  // Block downstream on the live tee request pad and wait (bounded) for the
+  // streaming thread to enter the probe before unlinking/releasing.
+  auto block_state = std::make_shared<DetachBlockState>();
+  gulong probe_id = 0;
+  if (tee_pad != nullptr) {
+    auto* holder = new std::shared_ptr<DetachBlockState>(block_state);
+    probe_id = gst_pad_add_probe(
+        tee_pad, GST_PAD_PROBE_TYPE_BLOCK_DOWNSTREAM,
+        &StreamDetachBlockCallback, holder,
+        [](gpointer data) {
+          delete static_cast<std::shared_ptr<DetachBlockState>*>(data);
+        });
+    if (probe_id != 0) {
+      std::unique_lock<std::mutex> block_lock(block_state->mutex);
+      block_state->cv.wait_for(block_lock, std::chrono::milliseconds(200),
+                               [&]() { return block_state->blocked; });
+    } else {
+      delete holder;
+    }
+  }
   if (tee_pad != nullptr && sink_pad != nullptr) {
     gst_pad_unlink(tee_pad, sink_pad);
+  }
+  if (tee_pad != nullptr && probe_id != 0) {
+    gst_pad_remove_probe(tee_pad, probe_id);
   }
   if (stitched_tee_ != nullptr && tee_pad != nullptr) {
     gst_element_release_request_pad(stitched_tee_, tee_pad);
@@ -471,18 +554,34 @@ void CameraGstStreamer::StopStreamBranchDirectLocked() {
     gst_object_unref(sink_pad);
   }
   if (branch_bin != nullptr) {
-    if (config_.stream().emit_eos_on_detach()) {
-      gst_element_send_event(branch_bin, gst_event_new_eos());
-    }
+    // Reused NVENC+udpsink bin transitions straight to NULL to release the
+    // hardware encoder session cleanly without leaking udpsink eventfds.
     gst_element_set_state(branch_bin, GST_STATE_NULL);
-    if (pipeline_ != nullptr) {
+    gst_element_get_state(branch_bin, nullptr, nullptr, GST_SECOND);
+    if (pipeline_ != nullptr && stream_bin_in_pipeline_) {
       gst_bin_remove(GST_BIN(pipeline_), branch_bin);
+      stream_bin_in_pipeline_ = false;
     }
   }
 }
 
+void CameraGstStreamer::ReleaseStreamBranchBinLocked() {
+  if (stream_branch_bin_ == nullptr) {
+    return;
+  }
+  gst_element_set_state(stream_branch_bin_, GST_STATE_NULL);
+  gst_element_get_state(stream_branch_bin_, nullptr, nullptr, GST_SECOND);
+  if (pipeline_ != nullptr && stream_bin_in_pipeline_) {
+    gst_bin_remove(GST_BIN(pipeline_), stream_branch_bin_);
+    stream_bin_in_pipeline_ = false;
+  }
+  gst_object_unref(stream_branch_bin_);
+  stream_branch_bin_ = nullptr;
+}
+
 void CameraGstStreamer::ReleasePipelineLocked() {
   StopStreamBranchDirectLocked();
+  ReleaseStreamBranchBinLocked();
   if (stitched_tee_ != nullptr) {
     gst_object_unref(stitched_tee_);
     stitched_tee_ = nullptr;
@@ -614,13 +713,32 @@ void CameraGstStreamer::HandleBusMessage(GstMessage* message) {
     return;
   }
 
-  std::this_thread::sleep_for(kRecoveryDelay);
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::unique_lock<std::mutex> lock(mutex_);
+  if (stop_requested_ || !running_) {
+    return;
+  }
+  if (consecutive_recovery_failures_ >= kMaxConsecutiveRestarts) {
+    AERROR << "camera_gst exceeded max consecutive restarts ("
+           << kMaxConsecutiveRestarts << "); stopping recovery.";
+    ReleasePipelineLocked();
+    state_ = RunState::kFailed;
+    stop_requested_ = true;
+    return;
+  }
+  const uint32_t shift = std::min<uint32_t>(consecutive_recovery_failures_, 5);
+  const auto delay =
+      std::min(kRecoveryDelay * (1u << shift), kMaxRecoveryDelay);
+  ++consecutive_recovery_failures_;
+
+  recovery_cv_.wait_for(lock, delay,
+                        [this]() { return stop_requested_ || !running_; });
   if (stop_requested_ || !running_) {
     return;
   }
   state_ = RunState::kRecovering;
-  RebuildPipelineLocked(recovery_reason);
+  if (RebuildPipelineLocked(recovery_reason)) {
+    consecutive_recovery_failures_ = 0;
+  }
 }
 
 std::string CameraGstStreamer::StreamBranchDescriptionLocked() const {

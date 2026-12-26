@@ -17,11 +17,13 @@
 #pragma once
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "gst/app/gstappsink.h"
@@ -80,9 +82,11 @@ class CameraGstStreamer {
   static GstFlowReturn OnGpuSample(GstAppSink* appsink, gpointer user_data);
   bool BuildPipelineLocked();
   bool ValidateConfigLocked();
+  bool EnsureStreamBranchBinLocked();
   bool StartStreamBranchLocked();
   bool RebuildPipelineLocked(const std::string& reason);
   void StopStreamBranchDirectLocked();
+  void ReleaseStreamBranchBinLocked();
   void ReleasePipelineLocked();
   bool ForceKeyFrameLocked();
   void BusLoop();
@@ -93,6 +97,7 @@ class CameraGstStreamer {
   CameraGstPipelineBuilder MakePipelineBuilderLocked() const;
 
   mutable std::mutex mutex_;
+  std::condition_variable recovery_cv_;
   config::Config config_;
   std::vector<PipelineLayoutSlot> layout_slots_;
   std::vector<std::unique_ptr<SourceRuntimeState>> source_states_;
@@ -109,10 +114,12 @@ class CameraGstStreamer {
   uint64_t pipeline_warning_count_ = 0;
   uint64_t pipeline_error_count_ = 0;
   uint64_t pipeline_restart_count_ = 0;
+  uint32_t consecutive_recovery_failures_ = 0;
 
   GstElement* pipeline_ = nullptr;
   GstElement* stitched_tee_ = nullptr;
   GstElement* stream_branch_bin_ = nullptr;
+  bool stream_bin_in_pipeline_ = false;
   GstBus* bus_ = nullptr;
   GstPad* stream_tee_pad_ = nullptr;
   GstPad* stream_sink_pad_ = nullptr;

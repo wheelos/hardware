@@ -209,7 +209,8 @@ TEST(CameraGstPipelineBuilderTest, UsesNativeVideorateForStitchedOutput) {
   const std::string pipeline = builder.BuildPipelineDescription();
   EXPECT_NE(pipeline.find("videorate drop-only=true"), std::string::npos);
   EXPECT_NE(pipeline.find(
-                "framerate=(fraction)30/1 ! tee name=stitched_tee"),
+                "framerate=(fraction)30/1 ! tee name=stitched_tee "
+                "allow-not-linked=true"),
             std::string::npos);
 }
 

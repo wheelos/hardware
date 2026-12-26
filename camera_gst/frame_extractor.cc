@@ -16,6 +16,8 @@
 
 #include "modules/drivers/camera_gst/frame_extractor.h"
 
+#include <time.h>
+
 #include "cyber/time/time.h"
 
 namespace apollo {
@@ -23,6 +25,15 @@ namespace drivers {
 namespace camera_gst {
 
 namespace {
+
+uint64_t ClockNowNs(clockid_t clock_id) {
+  timespec ts{};
+  if (clock_gettime(clock_id, &ts) != 0) {
+    return 0;
+  }
+  return static_cast<uint64_t>(ts.tv_sec) * 1000000000ULL +
+         static_cast<uint64_t>(ts.tv_nsec);
+}
 
 double MeasurementTimeFromBuffer(GstBuffer* buffer) {
   return GST_BUFFER_PTS_IS_VALID(buffer)
@@ -115,6 +126,8 @@ GpuFrame ExtractNvmmFrame(GstSample* sample, const std::string& source_name) {
   frame.width = static_cast<uint32_t>(width);
   frame.height = static_cast<uint32_t>(height);
   frame.measurement_time = MeasurementTimeFromBuffer(buffer);
+  frame.capture_realtime_ns = ClockNowNs(CLOCK_REALTIME);
+  frame.capture_monotonic_ns = ClockNowNs(CLOCK_MONOTONIC);
   frame.format = format;
   frame.handle = std::move(handle);
   return frame;

@@ -1,0 +1,60 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("@rules_cuda//cuda:defs.bzl", "cuda_library", "requires_cuda")
+
+package(default_visibility = ["//visibility:public"])
+
+platform(
+    name = "jetson_orin_platform",
+    constraint_values = [
+        "@hardware.build//tools/platform:jetson_orin",
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+)
+
+CAMERA_GST_COPTS = ['-DMODULE_NAME=\\"camera_gst\\"']
+
+cuda_library(
+    name = "nv12_array_kernel",
+    srcs = ["nv12_array_kernel.cu"],
+    hdrs = ["nv12_array_kernel.h"],
+    features = ["-nvcc_extended_lambda"],
+    tags = ["manual"],
+    target_compatible_with = requires_cuda(),
+    deps = ["@cuda//:cuda_runtime"],
+)
+
+cc_binary(
+    name = "four_cam_dmabuf_zerocopy_test",
+    srcs = ["four_cam_dmabuf_zerocopy_test.cc"],
+    copts = CAMERA_GST_COPTS,
+    tags = ["manual"],
+    target_compatible_with = [
+        "@hardware.build//tools/platform:jetson_orin",
+    ] + requires_cuda(),
+    deps = [
+        ":nv12_array_kernel",
+        "//:camera_gst_core",
+        "@core//cyber",
+        "@core//cyber/transport/nvsci:orin_dmabuf_channel",
+        "@cuda//:cuda_runtime",
+    ],
+)
+
+sh_test(
+    name = "four_cam_dmabuf_integration_test",
+    size = "large",
+    srcs = ["four_cam_dmabuf_integration_test.sh"],
+    data = [":four_cam_dmabuf_zerocopy_test"],
+    env = {
+        "DMABUF_TEST_BIN": "$(rootpath :four_cam_dmabuf_zerocopy_test)",
+    },
+    tags = [
+        "exclusive",
+        "local",
+        "manual",
+    ],
+    target_compatible_with = [
+        "@hardware.build//tools/platform:jetson_orin",
+    ] + requires_cuda(),
+)
